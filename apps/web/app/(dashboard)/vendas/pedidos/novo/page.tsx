@@ -24,6 +24,7 @@ import { useForm, useFieldArray } from "react-hook-form";
 import { z } from "zod";
 
 import { NewCustomerButton } from "@/components/forms/customer-quick-create-dialog";
+import { DiscountInput } from "@/components/forms/discount-input";
 import { MoneyInput } from "@/components/forms/money-input";
 import { PaymentSelector } from "@/components/forms/payment-selector";
 import {
@@ -746,9 +747,10 @@ export default function NewOrderPage() {
 
                               {/* Discount */}
                               <td className="px-4 py-3">
-                                <MoneyInput
+                                <DiscountInput
                                   name={`items.${index}.discount`}
                                   control={control}
+                                  base={maxItemDiscount({ quantity: qty, unitPrice: Number(item?.unitPrice) || 0 })}
                                 />
                                 {itemErrors?.discount ? <p className="mt-1 text-[10px] text-destructive">
                                     {itemErrors.discount.message}
