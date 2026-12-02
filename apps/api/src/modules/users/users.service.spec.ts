@@ -9,6 +9,7 @@ import { UsersService } from './users.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { RedisService } from '../../database/redis/redis.service';
 import { StorageService } from '../storage/storage.service';
+import { AuditService } from '../audit/audit.service';
 import { InviteUserDto, CreateUserDto } from './dto/user.dto';
 import * as bcrypt from 'bcryptjs';
 
@@ -21,6 +22,7 @@ jest.mock('bcryptjs', () => ({
 
 const TENANT_A = 'tenant-aaa-111';
 const TENANT_B = 'tenant-bbb-222';
+const ACTOR = 'user-actor-999';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -96,11 +98,13 @@ describe('UsersService', () => {
   let prisma: ReturnType<typeof createMockPrisma>;
   let redis: ReturnType<typeof createMockRedis>;
   let storage: ReturnType<typeof createMockStorage>;
+  let audit: { record: jest.Mock };
 
   beforeEach(async () => {
     prisma = createMockPrisma();
     redis = createMockRedis();
     storage = createMockStorage();
+    audit = { record: jest.fn().mockResolvedValue(undefined) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -108,6 +112,7 @@ describe('UsersService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: RedisService, useValue: redis },
         { provide: StorageService, useValue: storage },
+        { provide: AuditService, useValue: audit },
       ],
     }).compile();
 
@@ -196,7 +201,7 @@ describe('UsersService', () => {
       prisma.user.findFirst.mockResolvedValue(null); // no duplicate
       prisma.user.create.mockResolvedValue(makeUser({ name: 'New User', email: 'newuser@example.com' }));
 
-      const result = await service.create(TENANT_A, dto);
+      const result = await service.create(TENANT_A, ACTOR, dto);
 
       expect(result.name).toBe('New User');
       expect(prisma.user.create).toHaveBeenCalledTimes(1);
@@ -208,7 +213,7 @@ describe('UsersService', () => {
     it('should throw ConflictException when duplicate email exists for tenant', async () => {
       prisma.user.findFirst.mockResolvedValue(makeUser()); // duplicate found
 
-      await expect(service.create(TENANT_A, dto)).rejects.toThrow(
+      await expect(service.create(TENANT_A, ACTOR, dto)).rejects.toThrow(
         ConflictException,
       );
       expect(prisma.user.create).not.toHaveBeenCalled();
@@ -218,7 +223,7 @@ describe('UsersService', () => {
       prisma.user.findFirst.mockResolvedValue(null);
       prisma.user.create.mockResolvedValue(makeUser());
 
-      await service.create(TENANT_A, dto);
+      await service.create(TENANT_A, ACTOR, dto);
 
       const createArgs = prisma.user.create.mock.calls[0][0];
       expect(createArgs.data.password).toBe('$2b$12$hashedPasswordValue');
@@ -240,7 +245,7 @@ describe('UsersService', () => {
       prisma.user.findFirst.mockResolvedValue(null); // no duplicate
       prisma.role.findFirst.mockResolvedValue({ id: 'role-001', name: 'Admin' });
 
-      const result = await service.invite(TENANT_A, inviteDto);
+      const result = await service.invite(TENANT_A, ACTOR, inviteDto);
 
       expect(result.email).toBe('invited@example.com');
       expect(result.roleId).toBe('role-001');
@@ -255,7 +260,7 @@ describe('UsersService', () => {
       prisma.user.findFirst.mockResolvedValue(null);
       prisma.role.findFirst.mockResolvedValue({ id: 'role-001', name: 'Admin' });
 
-      const result = await service.invite(TENANT_A, inviteDto);
+      const result = await service.invite(TENANT_A, ACTOR, inviteDto);
 
       expect(redis.set).toHaveBeenCalledWith(
         `invite:${result.token}`,
@@ -268,7 +273,7 @@ describe('UsersService', () => {
       prisma.tenant.findUnique.mockResolvedValue({ maxUsers: 5 });
       prisma.user.count.mockResolvedValue(5); // at limit
 
-      await expect(service.invite(TENANT_A, inviteDto)).rejects.toThrow(
+      await expect(service.invite(TENANT_A, ACTOR, inviteDto)).rejects.toThrow(
         ForbiddenException,
       );
     });
@@ -277,7 +282,7 @@ describe('UsersService', () => {
       prisma.tenant.findUnique.mockResolvedValue({ maxUsers: 3 });
       prisma.user.count.mockResolvedValue(5); // over limit
 
-      await expect(service.invite(TENANT_A, inviteDto)).rejects.toThrow(
+      await expect(service.invite(TENANT_A, ACTOR, inviteDto)).rejects.toThrow(
         ForbiddenException,
       );
     });
@@ -287,7 +292,7 @@ describe('UsersService', () => {
       prisma.user.count.mockResolvedValue(3);
       prisma.user.findFirst.mockResolvedValue(makeUser()); // duplicate
 
-      await expect(service.invite(TENANT_A, inviteDto)).rejects.toThrow(
+      await expect(service.invite(TENANT_A, ACTOR, inviteDto)).rejects.toThrow(
         ConflictException,
       );
     });
@@ -298,7 +303,7 @@ describe('UsersService', () => {
       prisma.user.findFirst.mockResolvedValue(null);
       prisma.role.findFirst.mockResolvedValue(null); // role not found
 
-      await expect(service.invite(TENANT_A, inviteDto)).rejects.toThrow(
+      await expect(service.invite(TENANT_A, ACTOR, inviteDto)).rejects.toThrow(
         BadRequestException,
       );
     });
@@ -306,7 +311,7 @@ describe('UsersService', () => {
     it('should throw NotFoundException when tenant not found', async () => {
       prisma.tenant.findUnique.mockResolvedValue(null);
 
-      await expect(service.invite(TENANT_A, inviteDto)).rejects.toThrow(
+      await expect(service.invite(TENANT_A, ACTOR, inviteDto)).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -317,7 +322,7 @@ describe('UsersService', () => {
       prisma.user.findFirst.mockResolvedValue(null);
       prisma.role.findFirst.mockResolvedValue({ id: 'role-001', name: 'Admin' });
 
-      await service.invite(TENANT_A, inviteDto);
+      await service.invite(TENANT_A, ACTOR, inviteDto);
 
       // User count scoped by tenant
       expect(prisma.user.count.mock.calls[0][0].where.tenantId).toBe(TENANT_A);
@@ -335,7 +340,7 @@ describe('UsersService', () => {
       prisma.user.findFirst.mockResolvedValue(makeUser());
       prisma.user.update.mockResolvedValue(makeUser({ name: 'Updated Name' }));
 
-      const result = await service.update(TENANT_A, 'user-001', { name: 'Updated Name' });
+      const result = await service.update(TENANT_A, ACTOR, 'user-001', { name: 'Updated Name' });
 
       expect(result.name).toBe('Updated Name');
     });
@@ -344,7 +349,7 @@ describe('UsersService', () => {
       prisma.user.findFirst.mockResolvedValue(null);
 
       await expect(
-        service.update(TENANT_A, 'nonexistent', { name: 'Nope' }),
+        service.update(TENANT_A, ACTOR, 'nonexistent', { name: 'Nope' }),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -354,7 +359,7 @@ describe('UsersService', () => {
         .mockResolvedValueOnce(makeUser({ id: 'other-user', email: 'taken@example.com' })); // collision
 
       await expect(
-        service.update(TENANT_A, 'user-001', { email: 'taken@example.com' }),
+        service.update(TENANT_A, ACTOR, 'user-001', { email: 'taken@example.com' }),
       ).rejects.toThrow(ConflictException);
     });
 
@@ -362,7 +367,7 @@ describe('UsersService', () => {
       prisma.user.findFirst.mockResolvedValue(null);
 
       await expect(
-        service.update(TENANT_A, 'user-of-tenant-b', { name: 'Hack' }),
+        service.update(TENANT_A, ACTOR, 'user-of-tenant-b', { name: 'Hack' }),
       ).rejects.toThrow(NotFoundException);
 
       const findArgs = prisma.user.findFirst.mock.calls[0][0];
@@ -377,7 +382,7 @@ describe('UsersService', () => {
       prisma.user.findFirst.mockResolvedValue(makeUser());
       prisma.user.update.mockResolvedValue(makeUser({ deletedAt: new Date(), status: 'INACTIVE' }));
 
-      await service.delete(TENANT_A, 'user-001');
+      await service.delete(TENANT_A, ACTOR, 'user-001');
 
       const updateArgs = prisma.user.update.mock.calls[0][0];
       expect(updateArgs.data.deletedAt).toBeInstanceOf(Date);
@@ -387,7 +392,7 @@ describe('UsersService', () => {
     it('should throw NotFoundException when user not found', async () => {
       prisma.user.findFirst.mockResolvedValue(null);
 
-      await expect(service.delete(TENANT_A, 'nonexistent')).rejects.toThrow(
+      await expect(service.delete(TENANT_A, ACTOR, 'nonexistent')).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -395,7 +400,7 @@ describe('UsersService', () => {
     it('should verify tenant isolation on delete', async () => {
       prisma.user.findFirst.mockResolvedValue(null);
 
-      await expect(service.delete(TENANT_A, 'user-of-tenant-b')).rejects.toThrow(
+      await expect(service.delete(TENANT_A, ACTOR, 'user-of-tenant-b')).rejects.toThrow(
         NotFoundException,
       );
 
@@ -564,6 +569,160 @@ describe('UsersService', () => {
       expect(result[0]).not.toHaveProperty('permissions');
       // A role with no description still renders a readable label.
       expect(result[0].label).toBe('Vendedor');
+    });
+  });
+
+  // ─── Equipe: quem fez o quê e proteções ───────────────────────────────────
+
+  describe('equipe e registro de atividade', () => {
+    const lastEntry = () => audit.record.mock.calls[audit.record.mock.calls.length - 1][0];
+
+    describe('create', () => {
+      const dto: CreateUserDto = {
+        name: 'Ana Souza',
+        email: 'ana@example.com',
+        password: 'S3cur3P@ss',
+        roleId: 'role-seller',
+      };
+
+      it('recusa papel de outra empresa', async () => {
+        prisma.user.findFirst.mockResolvedValue(null);
+        prisma.role.findFirst.mockResolvedValue(null);
+
+        await expect(service.create(TENANT_A, ACTOR, dto)).rejects.toThrow(BadRequestException);
+
+        expect(prisma.role.findFirst.mock.calls[0][0].where).toMatchObject({
+          id: 'role-seller',
+          tenantId: TENANT_A,
+        });
+        expect(prisma.user.create).not.toHaveBeenCalled();
+      });
+
+      it('grava quem cadastrou, sem a senha', async () => {
+        prisma.user.findFirst.mockResolvedValue(null);
+        prisma.role.findFirst.mockResolvedValue({ id: 'role-seller', name: 'seller' });
+        prisma.user.create.mockResolvedValue(makeUser({ id: 'user-new', name: 'Ana Souza' }));
+
+        await service.create(TENANT_A, ACTOR, dto);
+
+        expect(lastEntry()).toMatchObject({
+          tenantId: TENANT_A,
+          userId: ACTOR,
+          entity: 'User',
+          entityId: 'user-new',
+          action: 'CREATE',
+        });
+        expect(lastEntry().description).toContain('Ana Souza');
+        expect(lastEntry().description).toContain('Vendedor');
+        expect(JSON.stringify(lastEntry())).not.toContain('S3cur3P@ss');
+        expect(JSON.stringify(lastEntry())).not.toContain('hashedPasswordValue');
+      });
+    });
+
+    describe('update', () => {
+      it('recusa papel de outra empresa', async () => {
+        prisma.user.findFirst.mockResolvedValue(makeUser());
+        prisma.role.findFirst.mockResolvedValue(null);
+
+        await expect(
+          service.update(TENANT_A, ACTOR, 'user-001', { roleId: 'role-de-outra-empresa' }),
+        ).rejects.toThrow(BadRequestException);
+        expect(prisma.user.update).not.toHaveBeenCalled();
+      });
+
+      it('grava a troca de papel com o de antes e o de depois', async () => {
+        prisma.user.findFirst.mockResolvedValue(
+          makeUser({ role: { id: 'role-001', name: 'seller' } }),
+        );
+        prisma.role.findFirst.mockResolvedValue({ id: 'role-mgr', name: 'manager' });
+        prisma.user.update.mockResolvedValue(makeUser({ role: { id: 'role-mgr', name: 'manager' } }));
+
+        await service.update(TENANT_A, ACTOR, 'user-001', { roleId: 'role-mgr' });
+
+        expect(lastEntry()).toMatchObject({
+          userId: ACTOR,
+          entity: 'User',
+          entityId: 'user-001',
+          action: 'UPDATE',
+        });
+        expect(lastEntry().description).toContain('Vendedor');
+        expect(lastEntry().description).toContain('Gerente');
+      });
+
+      it('não grava a senha nova, só avisa que foi redefinida', async () => {
+        prisma.user.findFirst.mockResolvedValue(makeUser());
+        prisma.user.update.mockResolvedValue(makeUser());
+
+        await service.update(TENANT_A, ACTOR, 'user-001', { password: 'NovaSenha#123' });
+
+        expect(lastEntry().description).toContain('senha');
+        expect(JSON.stringify(lastEntry())).not.toContain('NovaSenha#123');
+        expect(JSON.stringify(lastEntry())).not.toContain('hashedPasswordValue');
+      });
+
+      it('ninguém desativa a si mesmo nem troca o próprio papel', async () => {
+        prisma.user.findFirst.mockResolvedValue(makeUser({ id: ACTOR }));
+
+        await expect(
+          service.update(TENANT_A, ACTOR, ACTOR, { status: 'INACTIVE' }),
+        ).rejects.toThrow(BadRequestException);
+        await expect(
+          service.update(TENANT_A, ACTOR, ACTOR, { roleId: 'role-outro' }),
+        ).rejects.toThrow(BadRequestException);
+        expect(prisma.user.update).not.toHaveBeenCalled();
+      });
+
+      it('alteração sem efeito (nada mudou) não grava histórico', async () => {
+        prisma.user.findFirst.mockResolvedValue(makeUser());
+        prisma.user.update.mockResolvedValue(makeUser());
+
+        await service.update(TENANT_A, ACTOR, 'user-001', { name: 'Test User' });
+
+        expect(audit.record).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('delete', () => {
+      it('grava quem removeu o usuário', async () => {
+        prisma.user.findFirst.mockResolvedValue(makeUser({ name: 'Carlos' }));
+        prisma.user.update.mockResolvedValue(makeUser());
+
+        await service.delete(TENANT_A, ACTOR, 'user-001');
+
+        expect(lastEntry()).toMatchObject({
+          userId: ACTOR,
+          entity: 'User',
+          entityId: 'user-001',
+          action: 'DELETE',
+        });
+        expect(lastEntry().description).toContain('Carlos');
+      });
+
+      it('ninguém remove o próprio usuário', async () => {
+        prisma.user.findFirst.mockResolvedValue(makeUser({ id: ACTOR }));
+        await expect(service.delete(TENANT_A, ACTOR, ACTOR)).rejects.toThrow(BadRequestException);
+        expect(prisma.user.update).not.toHaveBeenCalled();
+        expect(audit.record).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('invite', () => {
+      it('grava quem convidou, para quem e com qual papel — sem o token', async () => {
+        prisma.tenant.findUnique.mockResolvedValue({ maxUsers: 10 });
+        prisma.user.count.mockResolvedValue(1);
+        prisma.user.findFirst.mockResolvedValue(null);
+        prisma.role.findFirst.mockResolvedValue({ id: 'role-seller', name: 'seller' });
+
+        const result = await service.invite(TENANT_A, ACTOR, {
+          email: 'novo@example.com',
+          roleId: 'role-seller',
+        } as InviteUserDto);
+
+        expect(lastEntry()).toMatchObject({ tenantId: TENANT_A, userId: ACTOR, action: 'CREATE' });
+        expect(lastEntry().description).toContain('novo@example.com');
+        expect(lastEntry().description).toContain('Vendedor');
+        expect(JSON.stringify(lastEntry())).not.toContain(result.token);
+      });
     });
   });
 });

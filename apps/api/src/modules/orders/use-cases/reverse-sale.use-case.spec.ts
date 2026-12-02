@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { ReverseSaleUseCase } from './reverse-sale.use-case';
+import { AuditService } from '../../audit/audit.service';
 
 const TENANT_ID = 'tenant-uuid-001';
 const OTHER_TENANT_ID = 'tenant-uuid-999';
@@ -100,12 +101,18 @@ function createMockPrisma() {
 describe('ReverseSaleUseCase', () => {
   let useCase: ReverseSaleUseCase;
   let prisma: ReturnType<typeof createMockPrisma>;
+  let audit: { record: jest.Mock };
 
   beforeEach(async () => {
     prisma = createMockPrisma();
+    audit = { record: jest.fn().mockResolvedValue(undefined) };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [ReverseSaleUseCase, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        ReverseSaleUseCase,
+        { provide: PrismaService, useValue: prisma },
+        { provide: AuditService, useValue: audit },
+      ],
     }).compile();
 
     useCase = module.get(ReverseSaleUseCase);
@@ -409,5 +416,26 @@ describe('ReverseSaleUseCase', () => {
       );
       expect(result.payableId).toBe('ap-001');
     });
+  });
+
+  it('grava quem estornou a venda e o motivo', async () => {
+    await useCase.execute(TENANT_ID, ORDER_ID, USER_ID, reason);
+
+    const entry = audit.record.mock.calls[0][0];
+    expect(entry).toMatchObject({
+      tenantId: TENANT_ID,
+      userId: USER_ID,
+      entity: 'Order',
+      entityId: ORDER_ID,
+      action: 'UPDATE',
+    });
+    expect(entry.description).toContain('Estornou');
+    expect(entry.description).toContain(reason.reason);
+  });
+
+  it('não grava nada quando o estorno é recusado', async () => {
+    prisma.order.findFirst.mockResolvedValue(null);
+    await expect(useCase.execute(TENANT_ID, ORDER_ID, USER_ID, reason)).rejects.toThrow();
+    expect(audit.record).not.toHaveBeenCalled();
   });
 });

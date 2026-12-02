@@ -132,9 +132,10 @@ export class UsersController {
   @ApiOperation({ summary: 'Criar novo usuário' })
   async create(
     @CurrentTenant() tenantId: string,
+    @CurrentUser() actorId: string,
     @Body() dto: CreateUserDto,
   ) {
-    const user = await this.usersService.create(tenantId, dto);
+    const user = await this.usersService.create(tenantId, actorId, dto);
 
     return {
       success: true,
@@ -148,9 +149,10 @@ export class UsersController {
   @ApiOperation({ summary: 'Enviar convite para novo usuário' })
   async invite(
     @CurrentTenant() tenantId: string,
+    @CurrentUser() actorId: string,
     @Body() dto: InviteUserDto,
   ) {
-    const result = await this.usersService.invite(tenantId, dto);
+    const result = await this.usersService.invite(tenantId, actorId, dto);
 
     return {
       success: true,
@@ -163,10 +165,11 @@ export class UsersController {
   @ApiOperation({ summary: 'Atualizar usuário' })
   async update(
     @CurrentTenant() tenantId: string,
+    @CurrentUser() actorId: string,
     @Param('id') id: string,
     @Body() dto: UpdateUserDto,
   ) {
-    const user = await this.usersService.update(tenantId, id, dto);
+    const user = await this.usersService.update(tenantId, actorId, id, dto);
 
     return {
       success: true,
@@ -180,8 +183,9 @@ export class UsersController {
   @ApiOperation({ summary: 'Remover usuário (soft delete)' })
   async delete(
     @CurrentTenant() tenantId: string,
+    @CurrentUser() actorId: string,
     @Param('id') id: string,
   ) {
-    await this.usersService.delete(tenantId, id);
+    await this.usersService.delete(tenantId, actorId, id);
   }
 }

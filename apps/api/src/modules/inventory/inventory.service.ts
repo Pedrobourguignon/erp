@@ -1,3 +1,4 @@
+import { AuditService } from '../audit/audit.service';
 import {
   Injectable,
   NotFoundException,
@@ -32,6 +33,7 @@ export class InventoryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly audit: AuditService,
   ) {}
 
   /**
@@ -665,7 +667,7 @@ export class InventoryService {
     // Validate product
     const product = await this.prisma.product.findFirst({
       where: { id: dto.productId, tenantId, deletedAt: null },
-      select: { id: true, sku: true },
+      select: { id: true, sku: true, name: true },
     });
     if (!product) {
       throw new NotFoundException('Produto não encontrado');
@@ -743,6 +745,21 @@ export class InventoryService {
     // Check low stock alerts for both warehouses
     await this.checkAndUpdateAlerts(tenantId, dto.productId, dto.variantId ?? null, dto.fromWarehouseId);
     await this.checkAndUpdateAlerts(tenantId, dto.productId, dto.variantId ?? null, dto.toWarehouseId);
+
+    await this.audit.record({
+      tenantId,
+      userId,
+      entity: 'Product',
+      entityId: dto.productId,
+      action: 'UPDATE',
+      description: `Transferiu ${dto.quantity} un. de ${product.name} (${product.sku}) entre depósitos`,
+      metadata: {
+        quantity: dto.quantity,
+        fromWarehouseId: dto.fromWarehouseId,
+        toWarehouseId: dto.toWarehouseId,
+        variantId: dto.variantId ?? null,
+      },
+    });
 
     return movement;
   }
@@ -831,6 +848,24 @@ export class InventoryService {
       dto.variantId ?? null,
       dto.warehouseId,
     );
+
+    await this.audit.record({
+      tenantId,
+      userId,
+      entity: 'Product',
+      entityId: dto.productId,
+      action: 'UPDATE',
+      description: `Ajustou o estoque de ${product.name} (${product.sku}) no depósito ${warehouse.name}: de ${result.previousQuantity} para ${dto.countedQuantity}`,
+      metadata: {
+        warehouseId: dto.warehouseId,
+        variantId: dto.variantId ?? null,
+        previousQuantity: result.previousQuantity,
+        newQuantity: dto.countedQuantity,
+        delta: result.delta,
+        reason: dto.reason,
+        notes: dto.notes ?? null,
+      },
+    });
 
     return {
       ...result.movement,

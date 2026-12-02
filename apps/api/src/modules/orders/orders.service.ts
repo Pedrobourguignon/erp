@@ -17,6 +17,7 @@ import {
   roundMoney,
 } from '@erp/validators';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import { isImmediatePayment } from '../../common/constants/payment.constants';
 import {
   CreateOrderDto,
@@ -46,6 +47,7 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly audit: AuditService,
   ) {}
 
   /**
@@ -548,6 +550,23 @@ export class OrdersService {
       this.logger.log(`Order created: ${order.orderNumber} (${order.id}) for tenant ${tenantId}`);
     }
 
+    const discountNote =
+      Number(order.discount) > 0 ? `, com desconto de ${formatBRL(Number(order.discount))}` : '';
+    await this.audit.record({
+      tenantId,
+      userId,
+      entity: 'Order',
+      entityId: order.id,
+      action: 'CREATE',
+      description: `${isCounterSale ? 'Registrou a venda no balcão' : 'Criou o pedido'} ${order.orderNumber} de ${formatBRL(Number(order.totalAmount))}${discountNote}`,
+      metadata: {
+        orderNumber: order.orderNumber,
+        total: Number(order.totalAmount),
+        discount: Number(order.discount),
+        origin: String(order.origin),
+      },
+    });
+
     return order;
   }
 
@@ -729,6 +748,18 @@ export class OrdersService {
       new OrderCancelledEvent(order.id, tenantId, userId, order.items, dto.reason, order.status),
     );
 
+    await this.audit.record({
+      tenantId,
+      userId,
+      entity: 'Order',
+      entityId: order.id,
+      action: 'UPDATE',
+      description: `Cancelou o pedido ${order.orderNumber}. Motivo: ${dto.reason}`,
+      oldData: { status: order.status },
+      newData: { status: 'CANCELLED' },
+      metadata: { orderNumber: order.orderNumber, reason: dto.reason },
+    });
+
     this.logger.log(`Order ${order.orderNumber} cancelled by ${userId}`);
     return updated;
   }
@@ -752,6 +783,20 @@ export class OrdersService {
     });
 
     return history;
+  }
+
+  /** Quem fez o quê neste pedido (criação, cancelamento, estorno, ajustes). */
+  async getActivity(tenantId: string, id: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { id: true },
+    });
+
+    if (!order) {
+      throw new NotFoundException('Pedido não encontrado');
+    }
+
+    return this.audit.findForEntity(tenantId, 'Order', id);
   }
 
   // ─── Helpers ────────────────────────────────────────────────────────

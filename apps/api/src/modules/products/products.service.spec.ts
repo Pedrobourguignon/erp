@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { ProductsService } from './products.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import { CreateProductDto, UpdateProductDto, ProductQueryDto } from './dto/product.dto';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -87,6 +88,7 @@ function createMockPrisma() {
 describe('ProductsService', () => {
   let service: ProductsService;
   let prisma: ReturnType<typeof createMockPrisma>;
+  let audit: { record: jest.Mock };
   /** Cliente transacional, com os mesmos mocks do prisma de fora. */
   let tx: {
     product: { update: jest.Mock };
@@ -95,6 +97,7 @@ describe('ProductsService', () => {
 
   beforeEach(async () => {
     prisma = createMockPrisma();
+    audit = { record: jest.fn().mockResolvedValue(undefined) };
     tx = {
       product: prisma.product as never,
       stockAlert: prisma.stockAlert as never,
@@ -107,6 +110,7 @@ describe('ProductsService', () => {
       providers: [
         ProductsService,
         { provide: PrismaService, useValue: prisma },
+        { provide: AuditService, useValue: audit },
       ],
     }).compile();
 
@@ -782,6 +786,55 @@ describe('ProductsService', () => {
       await service.findAll(TENANT_A, {} as never);
 
       expect(prisma.category.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('registro de atividade', () => {
+    it('update: grava quem mudou o preço, de quanto para quanto', async () => {
+      prisma.product.findFirst.mockResolvedValue(makeProduct({ name: 'Widget', salePrice: 15, costPrice: 10 }));
+      prisma.product.update.mockResolvedValue(makeProduct({ name: 'Widget', salePrice: 19.9, costPrice: 10 }));
+
+      await service.update(TENANT_A, 'prod-001', { salePrice: 19.9 }, 'user-77');
+
+      const entry = audit.record.mock.calls[0][0];
+      expect(entry).toMatchObject({
+        tenantId: TENANT_A,
+        userId: 'user-77',
+        entity: 'Product',
+        entityId: 'prod-001',
+        action: 'UPDATE',
+      });
+      const text = entry.description.replace(/\u00a0/g, ' ');
+      expect(text).toContain('Widget');
+      expect(text).toContain('R$ 15,00');
+      expect(text).toContain('R$ 19,90');
+      expect(entry.oldData).toMatchObject({ salePrice: 15 });
+      expect(entry.newData).toMatchObject({ salePrice: 19.9 });
+    });
+
+    it('update sem mudança de preço não grava histórico', async () => {
+      prisma.product.findFirst.mockResolvedValue(makeProduct());
+      prisma.product.update.mockResolvedValue(makeProduct());
+
+      await service.update(TENANT_A, 'prod-001', { defaultMinStock: 25 }, 'user-77');
+
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    it('remove: grava quem excluiu o produto', async () => {
+      prisma.product.findFirst.mockResolvedValue(makeProduct({ name: 'Widget', sku: 'PRD-000001' }));
+      prisma.product.update.mockResolvedValue(makeProduct());
+
+      await service.remove(TENANT_A, 'prod-001', 'user-77');
+
+      expect(audit.record.mock.calls[0][0]).toMatchObject({
+        tenantId: TENANT_A,
+        userId: 'user-77',
+        entity: 'Product',
+        entityId: 'prod-001',
+        action: 'DELETE',
+      });
+      expect(audit.record.mock.calls[0][0].description).toContain('Widget');
     });
   });
 });

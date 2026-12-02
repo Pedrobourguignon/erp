@@ -1,3 +1,4 @@
+import type { Request } from 'express';
 import {
   Controller,
   Post,
@@ -6,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  Req,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
@@ -29,9 +31,10 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login com email e senha' })
-  async login(@Body() dto: LoginDto) {
+  async login(@Body() dto: LoginDto, @Req() req: Request) {
     const user = await this.authService.validateUser(dto.email, dto.password);
     const tokens = await this.authService.login(user);
+    await this.authService.recordLogin(user, req.ip, req.headers['user-agent']);
 
     return {
       success: true,

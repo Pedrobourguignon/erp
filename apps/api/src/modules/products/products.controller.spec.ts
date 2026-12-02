@@ -132,10 +132,10 @@ describe('ProductsController', () => {
       service.create.mockResolvedValue(product);
 
       const dto: CreateProductDto = { name: 'Widget', costPrice: 10 };
-      const result = await controller.create(TENANT_ID, dto);
+      const result = await controller.create(TENANT_ID, dto, 'user-77');
 
       expect(result).toEqual({ success: true, data: product });
-      expect(service.create).toHaveBeenCalledWith(TENANT_ID, dto);
+      expect(service.create).toHaveBeenCalledWith(TENANT_ID, dto, 'user-77');
     });
 
     it('should pass tenantId correctly', async () => {
@@ -153,10 +153,10 @@ describe('ProductsController', () => {
       service.update.mockResolvedValue(product);
 
       const dto: UpdateProductDto = { name: 'Updated' };
-      const result = await controller.update(TENANT_ID, 'prod-001', dto);
+      const result = await controller.update(TENANT_ID, 'prod-001', dto, 'user-77');
 
       expect(result).toEqual({ success: true, data: product });
-      expect(service.update).toHaveBeenCalledWith(TENANT_ID, 'prod-001', dto);
+      expect(service.update).toHaveBeenCalledWith(TENANT_ID, 'prod-001', dto, 'user-77');
     });
 
     it('should pass tenantId correctly', async () => {
@@ -172,10 +172,10 @@ describe('ProductsController', () => {
     it('should soft delete product', async () => {
       service.remove.mockResolvedValue({ success: true, message: 'Product deleted successfully' });
 
-      const result = await controller.remove(TENANT_ID, 'prod-001');
+      const result = await controller.remove(TENANT_ID, 'prod-001', 'user-77');
 
       expect(result).toEqual({ success: true, message: 'Product deleted successfully' });
-      expect(service.remove).toHaveBeenCalledWith(TENANT_ID, 'prod-001');
+      expect(service.remove).toHaveBeenCalledWith(TENANT_ID, 'prod-001', 'user-77');
     });
 
     it('should pass tenantId correctly', async () => {

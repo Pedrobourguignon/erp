@@ -9,6 +9,7 @@ function createMockAuthService() {
   return {
     validateUser: jest.fn(),
     login: jest.fn(),
+    recordLogin: jest.fn().mockResolvedValue(undefined),
     refreshToken: jest.fn(),
     logout: jest.fn(),
     getProfile: jest.fn(),
@@ -59,10 +60,12 @@ describe('AuthController', () => {
       authService.validateUser.mockResolvedValue(mockUser);
       authService.login.mockResolvedValue(mockTokens);
 
-      const result = await controller.login(dto);
+      const req = { ip: '10.0.0.5', headers: { 'user-agent': 'jest' } };
+      const result = await controller.login(dto, req as never);
 
       expect(authService.validateUser).toHaveBeenCalledWith(dto.email, dto.password);
       expect(authService.login).toHaveBeenCalledWith(mockUser);
+      expect(authService.recordLogin).toHaveBeenCalledWith(mockUser, '10.0.0.5', 'jest');
       expect(result).toEqual({
         success: true,
         data: {

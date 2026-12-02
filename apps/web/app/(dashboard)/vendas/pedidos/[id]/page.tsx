@@ -27,6 +27,7 @@ import { CustomerTab } from "./_components/customer-tab";
 import { FinanceTab } from "./_components/finance-tab";
 import { HistoryTab } from "./_components/history-tab";
 import { ItemsTab } from "./_components/items-tab";
+import { OrderActivity } from "./_components/order-activity";
 import { ShippingTab } from "./_components/shipping-tab";
 
 const tabs = [
@@ -172,7 +173,10 @@ export default function OrderDetailPage() {
       {activeTab === "envio" && <ShippingTab order={order} />}
       {activeTab === "financeiro" && <FinanceTab order={order} />}
       {activeTab === "historico" && (
-        <HistoryTab history={order.statusHistory ?? []} />
+        <div className="space-y-6">
+          <HistoryTab history={order.statusHistory ?? []} />
+          <OrderActivity orderId={order.id} />
+        </div>
       )}
     </div>
   );

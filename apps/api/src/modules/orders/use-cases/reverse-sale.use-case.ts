@@ -1,3 +1,4 @@
+import { AuditService } from '../../audit/audit.service';
 import {
   BadRequestException,
   Injectable,
@@ -32,7 +33,10 @@ interface OrderItemToReturn {
 export class ReverseSaleUseCase {
   private readonly logger = new Logger(ReverseSaleUseCase.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   async execute(
     tenantId: string,
@@ -184,6 +188,18 @@ export class ReverseSaleUseCase {
     this.logger.log(
       `Order ${order.orderNumber} reversed by ${userId} (refund ${refundedAmount}) for tenant ${tenantId}`,
     );
+
+    await this.audit.record({
+      tenantId,
+      userId,
+      entity: 'Order',
+      entityId: orderId,
+      action: 'UPDATE',
+      description: `Estornou o pedido ${order.orderNumber}. Motivo: ${reason}`,
+      oldData: { status: order.status },
+      newData: { status: result.updated.status },
+      metadata: { orderNumber: order.orderNumber, reason, refundedAmount },
+    });
 
     return {
       orderId,

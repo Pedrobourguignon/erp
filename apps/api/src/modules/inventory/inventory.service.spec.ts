@@ -7,6 +7,7 @@ import {
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InventoryService } from './inventory.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import {
   CreateMovementDto,
   TransferStockDto,
@@ -155,16 +156,19 @@ describe('InventoryService', () => {
   let service: InventoryService;
   let prisma: ReturnType<typeof createMockPrisma>;
   let eventEmitter: ReturnType<typeof createMockEventEmitter>;
+  let audit: { record: jest.Mock };
 
   beforeEach(async () => {
     prisma = createMockPrisma();
     eventEmitter = createMockEventEmitter();
+    audit = { record: jest.fn().mockResolvedValue(undefined) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         InventoryService,
         { provide: PrismaService, useValue: prisma },
         { provide: EventEmitter2, useValue: eventEmitter },
+        { provide: AuditService, useValue: audit },
       ],
     }).compile();
 
@@ -2178,6 +2182,89 @@ describe('InventoryService', () => {
       const where = (prisma as any).stockAlert.findMany.mock.calls[0][0].where;
       expect(where).not.toHaveProperty('warehouseId');
       expect(where).not.toHaveProperty('productId');
+    });
+  });
+
+  describe('registro de atividade', () => {
+    beforeEach(() => {
+      (prisma as any).product.findFirst.mockResolvedValue({
+        id: PRODUCT_ID,
+        sku: 'SKU-001',
+        name: 'Widget A',
+      });
+      (prisma as any).warehouse.findFirst.mockResolvedValue({
+        id: WAREHOUSE_A,
+        name: 'Depósito Principal',
+      });
+      (prisma as any).stockAlert.findFirst.mockResolvedValue(null);
+      (prisma as any).stockAlert.updateMany.mockResolvedValue({ count: 0 });
+      (prisma as any).inventoryItem.findFirst.mockResolvedValue(
+        makeInventoryItem({ available: 90, quantity: 100, minStock: 0 }),
+      );
+    });
+
+    it('ajuste: grava quem ajustou, de quanto para quanto e o motivo', async () => {
+      prisma._tx.inventoryItem.findFirst.mockResolvedValue({
+        id: 'item-1',
+        quantity: 50,
+        available: 50,
+        minStock: 0,
+      });
+      prisma._tx.inventoryMovement.create.mockResolvedValue({ id: 'mov-adj' });
+
+      await service.adjustStock(TENANT_A, USER_ID, {
+        productId: PRODUCT_ID,
+        warehouseId: WAREHOUSE_A,
+        countedQuantity: 47,
+        reason: 'COUNT',
+        notes: 'Contagem de agosto',
+      });
+
+      const entry = audit.record.mock.calls[0][0];
+      expect(entry).toMatchObject({
+        tenantId: TENANT_A,
+        userId: USER_ID,
+        entity: 'Product',
+        entityId: PRODUCT_ID,
+        action: 'UPDATE',
+      });
+      expect(entry.description).toContain('Widget A');
+      expect(entry.description).toContain('50');
+      expect(entry.description).toContain('47');
+      expect(entry.metadata).toMatchObject({ previousQuantity: 50, newQuantity: 47, delta: -3 });
+    });
+
+    it('transferência: grava quem transferiu e quanto', async () => {
+      const tx = prisma._tx;
+      tx.inventoryItem.findFirst
+        .mockResolvedValueOnce(makeInventoryItem({ warehouseId: WAREHOUSE_A, quantity: 100, available: 90 }))
+        .mockResolvedValueOnce(makeInventoryItem({ warehouseId: WAREHOUSE_B, quantity: 50, available: 50 }));
+      tx.inventoryItem.update.mockResolvedValue({});
+      tx.inventoryMovement.create.mockResolvedValue(makeMovement({ type: 'TRANSFER' }));
+
+      await service.transferStock(TENANT_A, USER_ID, {
+        productId: PRODUCT_ID,
+        fromWarehouseId: WAREHOUSE_A,
+        toWarehouseId: WAREHOUSE_B,
+        quantity: 10,
+      });
+
+      const entry = audit.record.mock.calls[0][0];
+      expect(entry).toMatchObject({ tenantId: TENANT_A, userId: USER_ID, entity: 'Product', entityId: PRODUCT_ID });
+      expect(entry.description).toContain('Transferiu 10');
+    });
+
+    it('ajuste recusado (saldo já igual) não grava nada', async () => {
+      prisma._tx.inventoryItem.findFirst.mockResolvedValue({ id: 'i', quantity: 47, available: 47, minStock: 0 });
+      await expect(
+        service.adjustStock(TENANT_A, USER_ID, {
+          productId: PRODUCT_ID,
+          warehouseId: WAREHOUSE_A,
+          countedQuantity: 47,
+          reason: 'COUNT',
+        }),
+      ).rejects.toThrow();
+      expect(audit.record).not.toHaveBeenCalled();
     });
   });
 });

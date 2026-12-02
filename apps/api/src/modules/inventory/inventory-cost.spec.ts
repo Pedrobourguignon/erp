@@ -2,6 +2,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import { InventoryService } from './inventory.service';
 
 /**
@@ -73,6 +74,7 @@ describe('InventoryService — custo', () => {
         InventoryService,
         { provide: PrismaService, useValue: prisma },
         { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+        { provide: AuditService, useValue: { record: jest.fn() } },
       ],
     }).compile();
     service = module.get(InventoryService);

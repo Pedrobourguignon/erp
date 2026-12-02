@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { CashRegistersService } from './cash-registers.service';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 
 // ─── Constants ────────────────────────────────────────────────────────────
@@ -60,16 +61,19 @@ function allCallData(mock: jest.Mock): Record<string, unknown>[] {
 }
 
 describe('CashRegistersService', () => {
+  let audit: { record: jest.Mock };
   let service: CashRegistersService;
   let prisma: ReturnType<typeof createMockPrisma>;
 
   beforeEach(async () => {
     prisma = createMockPrisma();
+    audit = { record: jest.fn().mockResolvedValue(undefined) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CashRegistersService,
         { provide: PrismaService, useValue: prisma },
+        { provide: AuditService, useValue: audit },
       ],
     }).compile();
 
@@ -1275,6 +1279,127 @@ describe('CashRegistersService', () => {
         }),
       ).rejects.toThrow(BadRequestException);
       expect(tx.cashRegisterMovement.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('registro de atividade', () => {
+    beforeEach(() => {
+      prisma.cashRegister.findFirst.mockResolvedValue({
+        id: REGISTER_ID,
+        name: 'Caixa 01',
+        financialAccountId: 'acc-1',
+        isActive: true,
+      });
+      prisma.orderPayment.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
+      prisma.financialAccount.findFirst.mockResolvedValue({
+        id: 'acc-cofre',
+        name: 'Cofre',
+        type: 'CASH',
+        balance: 1000,
+      });
+    });
+
+    const lastEntry = () => audit.record.mock.calls[audit.record.mock.calls.length - 1][0];
+
+    it('abertura: grava quem abriu o caixa e com quanto', async () => {
+      prisma.cashRegisterSession.findFirst.mockResolvedValue(null);
+      prisma.financialAccount.findFirst.mockImplementation(({ where }: { where: { id: string } }) =>
+        Promise.resolve(
+          where.id === 'acc-cofre'
+            ? { id: 'acc-cofre', name: 'Cofre', type: 'CASH', balance: 500 }
+            : { id: 'acc-1', name: 'Caixa 01', balance: 0 },
+        ),
+      );
+      prisma.tx.cashRegisterSession.create.mockResolvedValue({ id: SESSION_ID, openingBalance: 100 });
+
+      await service.openSession(TENANT_ID, REGISTER_ID, USER_ID, {
+        openingBalance: 100,
+        sourceAccountId: 'acc-cofre',
+      });
+
+      expect(lastEntry()).toMatchObject({
+        tenantId: TENANT_ID,
+        userId: USER_ID,
+        entity: 'CashRegisterSession',
+        entityId: SESSION_ID,
+        action: 'CREATE',
+      });
+      expect(lastEntry().description).toContain('Abriu o caixa Caixa 01');
+      expect(lastEntry().description).toContain('R$');
+    });
+
+    it('fechamento: grava quem fechou e a diferença contada', async () => {
+      prisma.cashRegisterSession.findFirst.mockResolvedValue({
+        id: SESSION_ID,
+        openingBalance: 100,
+        movements: [],
+      });
+      prisma.tx.cashRegisterSession.update.mockResolvedValue({ id: SESSION_ID });
+
+      await service.closeSession(TENANT_ID, REGISTER_ID, USER_ID, { closingBalance: 90 });
+
+      expect(lastEntry()).toMatchObject({
+        userId: USER_ID,
+        entity: 'CashRegisterSession',
+        entityId: SESSION_ID,
+        action: 'UPDATE',
+      });
+      expect(lastEntry().description).toContain('Fechou o caixa Caixa 01');
+      expect(lastEntry().metadata).toMatchObject({ expected: 100, counted: 90, difference: -10 });
+    });
+
+    it('suprimento: grava valor, origem e motivo', async () => {
+      prisma.cashRegisterSession.findFirst.mockResolvedValue({
+        id: SESSION_ID,
+        openingBalance: 100,
+        movements: [],
+      });
+      prisma.tx.cashRegisterMovement.create.mockResolvedValue({ id: 'mov-1' });
+
+      await service.supply(TENANT_ID, REGISTER_ID, USER_ID, {
+        amount: 200,
+        reason: 'Troco',
+        sourceAccountId: 'acc-cofre',
+      });
+
+      expect(lastEntry()).toMatchObject({ userId: USER_ID, entityId: SESSION_ID });
+      expect(lastEntry().description).toContain('Suprimento');
+      expect(lastEntry().description).toContain('Troco');
+    });
+
+    it('sangria: grava valor, destino e motivo', async () => {
+      prisma.cashRegisterSession.findFirst.mockResolvedValue({
+        id: SESSION_ID,
+        openingBalance: 500,
+        movements: [],
+      });
+      prisma.tx.cashRegisterMovement.create.mockResolvedValue({ id: 'mov-2' });
+
+      await service.withdraw(TENANT_ID, REGISTER_ID, USER_ID, {
+        amount: 200,
+        reason: 'Sangria do dia',
+        destinationAccountId: 'acc-cofre',
+      });
+
+      expect(lastEntry()).toMatchObject({ userId: USER_ID, entityId: SESSION_ID });
+      expect(lastEntry().description).toContain('Sangria');
+      expect(lastEntry().description).toContain('Cofre');
+    });
+
+    it('não grava nada quando a operação é recusada (sem saldo)', async () => {
+      prisma.cashRegisterSession.findFirst.mockResolvedValue({
+        id: SESSION_ID,
+        openingBalance: 10,
+        movements: [],
+      });
+      await expect(
+        service.withdraw(TENANT_ID, REGISTER_ID, USER_ID, {
+          amount: 200,
+          reason: 'x',
+          destinationAccountId: 'acc-cofre',
+        }),
+      ).rejects.toThrow();
+      expect(audit.record).not.toHaveBeenCalled();
     });
   });
 });

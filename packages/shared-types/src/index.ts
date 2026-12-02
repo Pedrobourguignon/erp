@@ -408,3 +408,29 @@ export interface BarcodeDuplicate {
   ean: string;
   owners: { productId: string; variantId: string | null; name: string; sku: string }[];
 }
+
+// ─── Histórico de atividades (quem fez o quê) ───────────────────────────
+
+export type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE' | 'LOGIN' | 'LOGOUT' | 'EXPORT' | 'IMPORT';
+
+/** `GET /audit` — visível só a quem tem `audit:read`. */
+export interface AuditLogEntry {
+  id: string;
+  createdAt: string;
+  action: AuditAction;
+  entity: string;
+  entityId: string;
+  /** Frase pronta em pt-BR; `null` nos registros antigos, que não a tinham. */
+  description: string | null;
+  user: { id: string; name: string } | null;
+  ip: string | null;
+}
+
+/** `GET /orders/:id/activity` — o que a tela do pedido precisa, sem IP nem dados brutos. */
+export interface OrderActivityEntry {
+  id: string;
+  createdAt: string;
+  action: AuditAction;
+  description: string | null;
+  user: { id: string; name: string } | null;
+}

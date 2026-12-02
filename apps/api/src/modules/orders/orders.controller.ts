@@ -169,4 +169,15 @@ export class OrdersController {
     const timeline = await this.ordersService.getTimeline(tenantId, id);
     return { success: true, data: timeline };
   }
+
+  @Get(':id/activity')
+  @RequirePermissions('orders:read')
+  @ApiOperation({ summary: 'Quem fez o quê neste pedido' })
+  async getActivity(
+    @CurrentTenant() tenantId: string,
+    @Param('id') id: string,
+  ) {
+    const activity = await this.ordersService.getActivity(tenantId, id);
+    return { success: true, data: activity };
+  }
 }

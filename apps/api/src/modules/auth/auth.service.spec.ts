@@ -11,6 +11,7 @@ import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import { RedisService } from '../../database/redis/redis.service';
 import {
   createMockPrismaService,
@@ -26,6 +27,8 @@ describe('AuthService', () => {
   let redis: ReturnType<typeof createMockRedisService>;
   let jwtService: { sign: jest.Mock; verify: jest.Mock };
   let configService: { get: jest.Mock };
+
+  const audit = { record: jest.fn().mockResolvedValue(undefined) };
 
   beforeEach(async () => {
     prisma = createMockPrismaService();
@@ -53,6 +56,7 @@ describe('AuthService', () => {
         { provide: RedisService, useValue: redis },
         { provide: JwtService, useValue: jwtService },
         { provide: ConfigService, useValue: configService },
+        { provide: AuditService, useValue: audit },
       ],
     }).compile();
 
@@ -968,6 +972,28 @@ describe('AuthService', () => {
       await service.acceptInvite(inviteToken, name, password);
 
       expect(redis.del).toHaveBeenCalledWith(`invite:${inviteToken}`);
+    });
+  });
+
+  describe('recordLogin', () => {
+    it('grava quem entrou, de onde e com que navegador', async () => {
+      await service.recordLogin(
+        { id: 'u1', tenantId: 't1', name: 'Maria' } as never,
+        '10.0.0.5',
+        'jest',
+      );
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: 't1',
+          userId: 'u1',
+          entity: 'User',
+          entityId: 'u1',
+          action: 'LOGIN',
+          description: 'Entrou no sistema',
+          ip: '10.0.0.5',
+          userAgent: 'jest',
+        }),
+      );
     });
   });
 });

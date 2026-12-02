@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { assertBarcodesFree } from '../../common/barcodes/barcode-uniqueness';
+import { AuditService } from '../audit/audit.service';
+import { formatBRL, toMoney } from '../../common/utils/money.util';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import {
   CreateProductDto,
@@ -26,7 +28,10 @@ import {
 export class ProductsService {
   private readonly logger = new Logger(ProductsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   /**
    * List products with pagination, search, and filters.
@@ -172,7 +177,7 @@ export class ProductsService {
   /**
    * Create a product with optional variants.
    */
-  async create(tenantId: string, dto: CreateProductDto) {
+  async create(tenantId: string, dto: CreateProductDto, actorId?: string) {
     const sku = dto.sku || (await this.generateSku(tenantId));
 
     // Verify SKU uniqueness
@@ -272,13 +277,24 @@ export class ProductsService {
     });
 
     this.logger.log(`Product created: ${product.id} (${product.sku}) for tenant ${tenantId}`);
+
+    await this.audit.record({
+      tenantId,
+      userId: actorId,
+      entity: 'Product',
+      entityId: product.id,
+      action: 'CREATE',
+      description: `Cadastrou o produto ${product.name} (${product.sku})`,
+      metadata: { sku: product.sku, salePrice: toMoney(product.salePrice) },
+    });
+
     return product;
   }
 
   /**
    * Update a product.
    */
-  async update(tenantId: string, id: string, dto: UpdateProductDto) {
+  async update(tenantId: string, id: string, dto: UpdateProductDto, actorId?: string) {
     const existing = await this.prisma.product.findFirst({
       where: { id, tenantId, deletedAt: null },
     });
@@ -335,7 +351,46 @@ export class ProductsService {
     });
 
     this.logger.log(`Product updated: ${product.id} for tenant ${tenantId}`);
+    await this.recordPriceChange(tenantId, actorId, existing, product);
+
     return product;
+  }
+
+  /** Preço de venda ou de custo mudou: quem mexeu, de quanto para quanto. */
+  private async recordPriceChange(
+    tenantId: string,
+    actorId: string | undefined,
+    before: { id: string; name: string; sku: string; salePrice: unknown; costPrice: unknown },
+    after: { salePrice: unknown; costPrice: unknown },
+  ): Promise<void> {
+    const parts: string[] = [];
+    const oldData: Record<string, number> = {};
+    const newData: Record<string, number> = {};
+    const fields = [
+      ['salePrice', 'preço de venda'],
+      ['costPrice', 'custo'],
+    ] as const;
+    for (const [field, label] of fields) {
+      const from = toMoney(Number(before[field]));
+      const to = toMoney(Number(after[field]));
+      if (from !== to) {
+        parts.push(`${label} de ${formatBRL(from)} para ${formatBRL(to)}`);
+        oldData[field] = from;
+        newData[field] = to;
+      }
+    }
+    if (parts.length === 0) return;
+
+    await this.audit.record({
+      tenantId,
+      userId: actorId,
+      entity: 'Product',
+      entityId: before.id,
+      action: 'UPDATE',
+      description: `Alterou ${parts.join('; ')} de ${before.name} (${before.sku})`,
+      oldData,
+      newData,
+    });
   }
 
   /**
@@ -349,7 +404,7 @@ export class ProductsService {
    * Duas regras: quem tem saldo ou pedido em aberto não some (inative-o), e o
    * que some leva junto suas pendências.
    */
-  async remove(tenantId: string, id: string) {
+  async remove(tenantId: string, id: string, actorId?: string) {
     const existing = await this.prisma.product.findFirst({
       where: { id, tenantId, deletedAt: null },
     });
@@ -401,6 +456,15 @@ export class ProductsService {
     });
 
     this.logger.log(`Product soft-deleted: ${id} for tenant ${tenantId}`);
+    await this.audit.record({
+      tenantId,
+      userId: actorId,
+      entity: 'Product',
+      entityId: id,
+      action: 'DELETE',
+      description: `Excluiu o produto ${existing.name} (${existing.sku})`,
+    });
+
     return { success: true, message: 'Product deleted successfully' };
   }
 

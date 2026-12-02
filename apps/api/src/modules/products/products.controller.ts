@@ -26,7 +26,7 @@ import {
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
-import { CurrentTenant } from '../../common/decorators/tenant.decorator';
+import { CurrentTenant, CurrentUser } from '../../common/decorators/tenant.decorator';
 
 @ApiTags('Products')
 @ApiBearerAuth()
@@ -174,8 +174,9 @@ export class ProductsController {
   async create(
     @CurrentTenant() tenantId: string,
     @Body() dto: CreateProductDto,
+    @CurrentUser() actorId?: string,
   ) {
-    const product = await this.productsService.create(tenantId, dto);
+    const product = await this.productsService.create(tenantId, dto, actorId);
     return { success: true, data: product };
   }
 
@@ -186,8 +187,9 @@ export class ProductsController {
     @CurrentTenant() tenantId: string,
     @Param('id') id: string,
     @Body() dto: UpdateProductDto,
+    @CurrentUser() actorId?: string,
   ) {
-    const product = await this.productsService.update(tenantId, id, dto);
+    const product = await this.productsService.update(tenantId, id, dto, actorId);
     return { success: true, data: product };
   }
 
@@ -198,7 +200,8 @@ export class ProductsController {
   async remove(
     @CurrentTenant() tenantId: string,
     @Param('id') id: string,
+    @CurrentUser() actorId?: string,
   ) {
-    return this.productsService.remove(tenantId, id);
+    return this.productsService.remove(tenantId, id, actorId);
   }
 }

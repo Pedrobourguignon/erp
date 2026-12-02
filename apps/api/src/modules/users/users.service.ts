@@ -1,3 +1,4 @@
+import { AuditService } from '../audit/audit.service';
 import {
   Injectable,
   NotFoundException,
@@ -44,6 +45,7 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly storage: StorageService,
+    private readonly audit: AuditService,
   ) {}
 
   async findAll(tenantId: string, pagination: { page: number; limit: number }) {
@@ -150,7 +152,19 @@ export class UsersService {
     return user;
   }
 
-  async create(tenantId: string, dto: CreateUserDto) {
+  /** O papel tem que ser da mesma empresa: um id vindo do corpo nunca é confiável. */
+  private async findRoleOfTenant(tenantId: string, roleId: string) {
+    const role = await this.prisma.role.findFirst({
+      where: { id: roleId, tenantId },
+      select: { id: true, name: true },
+    });
+    if (!role) {
+      throw new BadRequestException('Papel não encontrado nesta empresa.');
+    }
+    return role;
+  }
+
+  async create(tenantId: string, actorId: string, dto: CreateUserDto) {
     const existing = await this.prisma.user.findFirst({
       where: { tenantId, email: dto.email, deletedAt: null },
     });
@@ -158,6 +172,8 @@ export class UsersService {
     if (existing) {
       throw new ConflictException(`Já existe um usuário com o email ${dto.email}`);
     }
+
+    const role = dto.roleId ? await this.findRoleOfTenant(tenantId, dto.roleId) : null;
 
     const hashedPassword = await bcrypt.hash(dto.password, BCRYPT_SALT_ROUNDS);
 
@@ -184,12 +200,23 @@ export class UsersService {
 
     this.logger.log(`Usuário criado: ${user.id} no tenant ${tenantId}`);
 
+    await this.audit.record({
+      tenantId,
+      userId: actorId,
+      entity: 'User',
+      entityId: user.id,
+      action: 'CREATE',
+      description: `Cadastrou o usuário ${user.name} (${user.email})${role ? ` com o papel ${getRoleLabel(role.name)}` : ''}`,
+      metadata: { email: user.email, roleId: role?.id ?? null },
+    });
+
     return user;
   }
 
-  async update(tenantId: string, id: string, dto: UpdateUserDto) {
+  async update(tenantId: string, actorId: string, id: string, dto: UpdateUserDto) {
     const existing = await this.prisma.user.findFirst({
       where: { id, tenantId, deletedAt: null },
+      include: { role: { select: { id: true, name: true } } },
     });
 
     if (!existing) {
@@ -205,6 +232,23 @@ export class UsersService {
         throw new ConflictException(`Já existe um usuário com o email ${dto.email}`);
       }
     }
+
+    // Quem se desativa ou troca o próprio papel pode se trancar para fora do
+    // sistema — e perder o acesso de quem administra a equipe.
+    if (id === actorId) {
+      const changesStatus = dto.status !== undefined && dto.status !== existing.status;
+      const changesRole = dto.roleId !== undefined && dto.roleId !== existing.roleId;
+      if (changesStatus || changesRole) {
+        throw new BadRequestException(
+          'Você não pode desativar o seu próprio usuário nem trocar o seu próprio papel. Peça a outro administrador.',
+        );
+      }
+    }
+
+    const newRole =
+      dto.roleId && dto.roleId !== existing.roleId
+        ? await this.findRoleOfTenant(tenantId, dto.roleId)
+        : null;
 
     const updateData: Record<string, unknown> = {};
     if (dto.name !== undefined) updateData.name = dto.name;
@@ -234,10 +278,39 @@ export class UsersService {
 
     this.logger.log(`Usuário atualizado: ${id} no tenant ${tenantId}`);
 
+    const changes: string[] = [];
+    if (dto.name !== undefined && dto.name !== existing.name) {
+      changes.push(`nome de "${existing.name}" para "${dto.name}"`);
+    }
+    if (dto.email !== undefined && dto.email !== existing.email) {
+      changes.push(`e-mail de ${existing.email} para ${dto.email}`);
+    }
+    if (newRole) {
+      const before = existing.role ? getRoleLabel(existing.role.name) : 'sem papel';
+      changes.push(`papel de ${before} para ${getRoleLabel(newRole.name)}`);
+    }
+    if (dto.status !== undefined && dto.status !== existing.status) {
+      changes.push(dto.status === 'ACTIVE' ? 'reativou o acesso' : 'desativou o acesso');
+    }
+    if (dto.password) changes.push('redefiniu a senha');
+
+    if (changes.length > 0) {
+      await this.audit.record({
+        tenantId,
+        userId: actorId,
+        entity: 'User',
+        entityId: id,
+        action: 'UPDATE',
+        description: `Alterou o usuário ${existing.name}: ${changes.join('; ')}`,
+        oldData: { roleId: existing.roleId, status: existing.status },
+        newData: { roleId: user.roleId, status: user.status },
+      });
+    }
+
     return user;
   }
 
-  async invite(tenantId: string, dto: InviteUserDto) {
+  async invite(tenantId: string, actorId: string, dto: InviteUserDto) {
     // Check plan limit for max users
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
@@ -296,6 +369,16 @@ export class UsersService {
       `Invite sent to ${dto.email} for tenant ${tenantId} with role ${role.name}`,
     );
 
+    await this.audit.record({
+      tenantId,
+      userId: actorId,
+      entity: 'UserInvite',
+      entityId: dto.email,
+      action: 'CREATE',
+      description: `Convidou ${dto.email} com o papel ${getRoleLabel(role.name)}`,
+      metadata: { email: dto.email, roleId: role.id },
+    });
+
     return {
       email: dto.email,
       roleId: dto.roleId,
@@ -305,7 +388,7 @@ export class UsersService {
     };
   }
 
-  async delete(tenantId: string, id: string) {
+  async delete(tenantId: string, actorId: string, id: string) {
     const existing = await this.prisma.user.findFirst({
       where: { id, tenantId, deletedAt: null },
     });
@@ -314,12 +397,25 @@ export class UsersService {
       throw new NotFoundException(`Usuário com id ${id} não encontrado`);
     }
 
+    if (id === actorId) {
+      throw new BadRequestException('Você não pode remover o seu próprio usuário.');
+    }
+
     await this.prisma.user.update({
       where: { id },
       data: { deletedAt: new Date(), status: 'INACTIVE' },
     });
 
     this.logger.log(`Usuário removido (soft delete): ${id} no tenant ${tenantId}`);
+
+    await this.audit.record({
+      tenantId,
+      userId: actorId,
+      entity: 'User',
+      entityId: id,
+      action: 'DELETE',
+      description: `Removeu o usuário ${existing.name} (${existing.email})`,
+    });
   }
 
   // ─── Self-service profile (SCRUM-23) ────────────────────────────────────

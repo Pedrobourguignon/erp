@@ -1,3 +1,4 @@
+import { AuditService } from '../audit/audit.service';
 import {
   Injectable,
   NotFoundException,
@@ -58,7 +59,10 @@ const COUNTERPART_ROLE: Record<CounterpartRole, { sameAsDrawer: string; notFound
 export class CashRegistersService {
   private readonly logger = new Logger(CashRegistersService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   // ─── Cash Registers CRUD ─────────────────────────────────────────────
 
@@ -342,6 +346,16 @@ export class CashRegistersService {
       `Cash session opened: ${session.id} for register ${cashRegister.name} by user ${userId}`,
     );
 
+    await this.audit.record({
+      tenantId,
+      userId,
+      entity: 'CashRegisterSession',
+      entityId: session.id,
+      action: 'CREATE',
+      description: `Abriu o caixa ${cashRegister.name} com ${formatBRL(openingBalance)}`,
+      metadata: { cashRegisterId, openingBalance: toMoney(openingBalance) },
+    });
+
     return session;
   }
 
@@ -547,6 +561,21 @@ export class CashRegistersService {
       `Cash session closed: ${session.id} for register ${cashRegister.name}. ` +
         `Expected: ${expectedBalance}, Counted: ${dto.closingBalance}, Diff: ${difference}`,
     );
+
+    await this.audit.record({
+      tenantId,
+      userId,
+      entity: 'CashRegisterSession',
+      entityId: session.id,
+      action: 'UPDATE',
+      description: `Fechou o caixa ${cashRegister.name}: contado ${formatBRL(closingBalance)}, esperado ${formatBRL(expectedBalance)} (diferença ${formatBRL(difference)})`,
+      metadata: {
+        cashRegisterId,
+        expected: toMoney(expectedBalance),
+        counted: toMoney(closingBalance),
+        difference: toMoney(difference),
+      },
+    });
 
     return {
       ...closed,
@@ -768,6 +797,16 @@ export class CashRegistersService {
         `(transfer ${transferId}) by user ${userId}, tenant ${tenantId}. Reason: ${dto.reason}`,
     );
 
+    await this.audit.record({
+      tenantId,
+      userId,
+      entity: 'CashRegisterSession',
+      entityId: session.id,
+      action: 'UPDATE',
+      description: `Suprimento de ${formatBRL(amount)} no caixa ${register.name}, vindo de ${source.name}. Motivo: ${dto.reason}`,
+      metadata: { cashRegisterId, amount, sourceAccountId: source.id, reason: dto.reason },
+    });
+
     return movement;
   }
 
@@ -848,6 +887,16 @@ export class CashRegistersService {
       `Cash withdrawal: ${amount} from session ${session.id} to account ${destination.id} ` +
         `(transfer ${transferId}) by user ${userId}, tenant ${tenantId}. Reason: ${dto.reason}`,
     );
+
+    await this.audit.record({
+      tenantId,
+      userId,
+      entity: 'CashRegisterSession',
+      entityId: session.id,
+      action: 'UPDATE',
+      description: `Sangria de ${formatBRL(amount)} do caixa ${register.name} para ${destination.name}. Motivo: ${dto.reason}`,
+      metadata: { cashRegisterId, amount, destinationAccountId: destination.id, reason: dto.reason },
+    });
 
     return movement;
   }

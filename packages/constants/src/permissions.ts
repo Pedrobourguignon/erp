@@ -62,6 +62,8 @@ export const PERMISSIONS = [
   'users:read',
   'users:update',
   'users:delete',
+  // Audit
+  'audit:read',
   // Fiscal
   'fiscal:create',
   'fiscal:read',
@@ -124,6 +126,7 @@ export const PERMISSION_DESCRIPTIONS: Record<PermissionName, string> = {
   'users:read': 'Visualizar usuários',
   'users:update': 'Editar usuários',
   'users:delete': 'Excluir usuários',
+  'audit:read': 'Ver o histórico de atividades da equipe',
   'fiscal:create': 'Emitir notas fiscais',
   'fiscal:read': 'Visualizar notas fiscais',
   'fiscal:update': 'Editar notas fiscais',
@@ -200,7 +203,9 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
   {
     name: 'manager',
     description: 'Gerente – acesso à maioria dos módulos',
-    grants: (p) => !['users', 'settings'].includes(p.resource) || p.action === 'read',
+    grants: (p) =>
+      p.resource !== 'audit' &&
+      (!['users', 'settings'].includes(p.resource) || p.action === 'read'),
   },
   {
     name: 'seller',
@@ -243,7 +248,8 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
   {
     name: 'viewer',
     description: 'Visualizador – somente leitura',
-    grants: (p) => p.action === 'read' || p.action === 'read-session',
+    grants: (p) =>
+      p.resource !== 'audit' && (p.action === 'read' || p.action === 'read-session'),
   },
 ];
 

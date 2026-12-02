@@ -1,3 +1,4 @@
+import { AuditService } from '../audit/audit.service';
 import {
   Injectable,
   UnauthorizedException,
@@ -69,7 +70,26 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly redis: RedisService,
+    private readonly audit: AuditService,
   ) {}
+
+  /** Registra a entrada de uma pessoa no sistema (quem, de onde, com que navegador). */
+  async recordLogin(
+    user: { id: string; tenantId: string; name: string },
+    ip?: string | null,
+    userAgent?: string | null,
+  ): Promise<void> {
+    await this.audit.record({
+      tenantId: user.tenantId,
+      userId: user.id,
+      entity: 'User',
+      entityId: user.id,
+      action: 'LOGIN',
+      description: 'Entrou no sistema',
+      ip,
+      userAgent,
+    });
+  }
 
   async validateUser(email: string, password: string) {
     await this.checkRateLimit(email);

@@ -4,6 +4,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { OrderStatus } from '@erp/shared-types';
 import { OrdersService } from './orders.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import {
   OrderCreatedEvent,
   OrderConfirmedEvent,
@@ -133,9 +134,11 @@ function createMockEventEmitter() {
 describe('OrdersService', () => {
   let service: OrdersService;
   let prisma: ReturnType<typeof createMockPrisma>;
+  let audit: { record: jest.Mock; findForEntity: jest.Mock };
   let eventEmitter: ReturnType<typeof createMockEventEmitter>;
 
   beforeEach(async () => {
+    audit = { record: jest.fn().mockResolvedValue(undefined), findForEntity: jest.fn().mockResolvedValue([]) };
     prisma = createMockPrisma();
     eventEmitter = createMockEventEmitter();
 
@@ -144,6 +147,7 @@ describe('OrdersService', () => {
         OrdersService,
         { provide: PrismaService, useValue: prisma },
         { provide: EventEmitter2, useValue: eventEmitter },
+        { provide: AuditService, useValue: audit },
       ],
     }).compile();
 
@@ -1598,5 +1602,83 @@ describe('OrdersService', () => {
         ).rejects.toThrow(BadRequestException);
       },
     );
+  });
+
+  // ─── Quem fez o quê ─────────────────────────────────────────────────────
+
+  describe('registro de atividade', () => {
+    it('create: grava quem criou a venda, com número, total e desconto', async () => {
+      prisma.product.findMany.mockResolvedValue([makeProduct('prod-uuid-001')]);
+      prisma.order.findFirst.mockResolvedValue(null);
+      prisma.cashRegisterSession.findMany.mockResolvedValue([{ id: 'session-open-default' }]);
+      prisma.order.create.mockImplementation(async ({ data }: Record<string, unknown>) => ({
+        id: 'order-uuid-new',
+        orderNumber: 'PED-000001',
+        ...(data as Record<string, unknown>),
+        items: (data as { items: { create: unknown[] } }).items.create,
+      }));
+
+      await service.create(TENANT_ID, USER_ID, {
+        items: [{ productId: 'prod-uuid-001', quantity: 1, unitPrice: 100 }],
+        discount: 10,
+      } as never);
+
+      expect(audit.record).toHaveBeenCalledTimes(1);
+      const entry = audit.record.mock.calls[0][0];
+      expect(entry).toMatchObject({
+        tenantId: TENANT_ID,
+        userId: USER_ID,
+        entity: 'Order',
+        entityId: 'order-uuid-new',
+        action: 'CREATE',
+      });
+      expect(entry.description).toContain('PED-000001');
+      expect(entry.description).toContain('R$');
+      expect(entry.metadata).toMatchObject({ discount: 10 });
+    });
+
+    it('cancel: grava quem cancelou e o motivo', async () => {
+      prisma.order.findFirst.mockResolvedValue(makeOrder({ status: 'PENDING' }));
+      prisma.order.update.mockImplementation(async ({ data }: Record<string, unknown>) => ({
+        ...makeOrder(),
+        ...(data as Record<string, unknown>),
+      }));
+      prisma.orderStatusHistory.create.mockResolvedValue({});
+
+      await service.cancel(TENANT_ID, 'order-uuid-001', USER_ID, { reason: 'Cliente desistiu' });
+
+      const entry = audit.record.mock.calls[0][0];
+      expect(entry).toMatchObject({
+        tenantId: TENANT_ID,
+        userId: USER_ID,
+        entity: 'Order',
+        entityId: 'order-uuid-001',
+        action: 'UPDATE',
+      });
+      expect(entry.description).toContain('Cancelou');
+      expect(entry.description).toContain('Cliente desistiu');
+    });
+
+    it('getActivity: devolve o histórico do pedido da própria empresa', async () => {
+      prisma.order.findFirst.mockResolvedValue({ id: 'order-uuid-001' });
+      audit.findForEntity.mockResolvedValue([{ id: 'a1' }]);
+
+      const result = await service.getActivity(TENANT_ID, 'order-uuid-001');
+
+      expect(prisma.order.findFirst.mock.calls[0][0].where).toMatchObject({
+        id: 'order-uuid-001',
+        tenantId: TENANT_ID,
+      });
+      expect(audit.findForEntity).toHaveBeenCalledWith(TENANT_ID, 'Order', 'order-uuid-001');
+      expect(result).toEqual([{ id: 'a1' }]);
+    });
+
+    it('getActivity: pedido de outra empresa é 404 e não consulta o log', async () => {
+      prisma.order.findFirst.mockResolvedValue(null);
+      await expect(service.getActivity(OTHER_TENANT_ID, 'order-uuid-001')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(audit.findForEntity).not.toHaveBeenCalled();
+    });
   });
 });

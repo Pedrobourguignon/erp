@@ -209,3 +209,17 @@ describe('hasPermission', () => {
     expect(hasPermission([], 'financial:read', null)).toBe(false);
   });
 });
+
+describe('audit:read (histórico de atividades)', () => {
+  it('existe na matriz', () => {
+    expect(PERMISSIONS).toContain('audit:read');
+  });
+
+  it('só dono e administrador veem o histórico de quem fez o quê', () => {
+    expect(getRolePermissions('owner')).toContain('audit:read');
+    expect(getRolePermissions('admin')).toContain('audit:read');
+    for (const role of ['manager', 'seller', 'warehouse', 'financial', 'viewer']) {
+      expect(getRolePermissions(role)).not.toContain('audit:read');
+    }
+  });
+});

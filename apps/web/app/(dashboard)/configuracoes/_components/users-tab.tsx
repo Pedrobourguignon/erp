@@ -1,33 +1,20 @@
 "use client";
 
-import { getRoleLabel } from "@erp/constants";
 import { Loader2, UserPlus } from "lucide-react";
 import React, { useState } from "react";
 
 import { Can } from "@/components/auth/can";
 import { PermissionDeniedState } from "@/components/auth/permission-denied-state";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
-import { useUpdateUser, useUsers, type TenantUser } from "@/hooks/use-users";
+import { useProfileQuery } from "@/hooks/use-profile";
+import { useRoles, useUpdateUser, useUsers, type TenantRole, type TenantUser } from "@/hooks/use-users";
 import { isPermissionError } from "@/lib/api-errors";
 import { getMutationErrorMessage } from "@/lib/mutation-error";
-import { formatDateTime } from "@/lib/utils";
 
 import { InviteUserDialog } from "./invite-user-dialog";
-
-const STATUS_LABELS: Record<string, string> = {
-  ACTIVE: "Ativo",
-  INACTIVE: "Inativo",
-  BLOCKED: "Bloqueado",
-};
-
-const STATUS_VARIANTS: Record<string, "success" | "secondary" | "destructive"> = {
-  ACTIVE: "success",
-  INACTIVE: "secondary",
-  BLOCKED: "destructive",
-};
+import { UserRow } from "./user-row";
 
 /**
  * Users tab (FN-08).
@@ -39,6 +26,8 @@ const STATUS_VARIANTS: Record<string, "success" | "secondary" | "destructive"> =
 export function UsersTab() {
   const { data, isLoading, isError, error } = useUsers();
   const updateUser = useUpdateUser();
+  const roles = useRoles();
+  const profile = useProfileQuery();
   const { addToast } = useToast();
   const [inviteOpen, setInviteOpen] = useState(false);
 
@@ -59,6 +48,19 @@ export function UsersTab() {
         getMutationErrorMessage(err, "Erro ao alterar o status do usuário."),
         "error"
       );
+    }
+  };
+
+  const handleChangeRole = async (user: TenantUser, roleId: string) => {
+    if (roleId === user.roleId) {
+      return;
+    }
+    try {
+      await updateUser.mutateAsync({ id: user.id, roleId });
+      const label = roles.data?.find((r) => r.id === roleId)?.label ?? "novo papel";
+      addToast(`${user.name} agora é ${label}.`, "success");
+    } catch (err) {
+      addToast(getMutationErrorMessage(err, "Erro ao alterar o papel do usuário."), "error");
     }
   };
 
@@ -83,7 +85,10 @@ export function UsersTab() {
             isLoading={isLoading}
             isError={isError}
             error={error}
+            roles={roles.data ?? []}
+            currentUserId={profile.data?.id}
             onToggleStatus={handleToggleStatus}
+            onChangeRole={handleChangeRole}
             isMutating={updateUser.isPending}
           />
         </CardContent>
@@ -101,7 +106,10 @@ interface UsersListProps {
   isLoading: boolean;
   isError: boolean;
   error: unknown;
+  roles: TenantRole[];
+  currentUserId: string | undefined;
   onToggleStatus: (user: TenantUser) => void;
+  onChangeRole: (user: TenantUser, roleId: string) => void;
   isMutating: boolean;
 }
 
@@ -110,7 +118,10 @@ function UsersList({
   isLoading,
   isError,
   error,
+  roles,
+  currentUserId,
   onToggleStatus,
+  onChangeRole,
   isMutating,
 }: UsersListProps) {
   if (isLoading) {
@@ -140,39 +151,15 @@ function UsersList({
   return (
     <div className="divide-y">
       {users.map((user) => (
-        <div
+        <UserRow
           key={user.id}
-          className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"
-        >
-          <div className="min-w-0">
-            <p className="truncate font-medium">{user.name}</p>
-            <p className="truncate text-sm text-muted-foreground">{user.email}</p>
-            <p className="text-xs text-muted-foreground">
-              {user.lastLoginAt
-                ? `Último acesso em ${formatDateTime(user.lastLoginAt)}`
-                : "Nunca acessou"}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Badge variant="secondary">
-              {user.role ? getRoleLabel(user.role.name) : "Sem perfil"}
-            </Badge>
-            <Badge variant={STATUS_VARIANTS[user.status] ?? "secondary"}>
-              {STATUS_LABELS[user.status] ?? user.status}
-            </Badge>
-            <Can permission="users:update" mode="disable">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={isMutating}
-                onClick={() => onToggleStatus(user)}
-              >
-                {user.status === "ACTIVE" ? "Desativar" : "Reativar"}
-              </Button>
-            </Can>
-          </div>
-        </div>
+          user={user}
+          roles={roles}
+          isSelf={user.id === currentUserId}
+          isMutating={isMutating}
+          onToggleStatus={onToggleStatus}
+          onChangeRole={onChangeRole}
+        />
       ))}
     </div>
   );

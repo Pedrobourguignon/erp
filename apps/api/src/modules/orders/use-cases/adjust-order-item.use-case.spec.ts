@@ -4,6 +4,7 @@ import { AdjustOrderItemUseCase } from './adjust-order-item.use-case';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { FinancialSettlementsService } from '../../financial/financial-settlements.service';
 import { OrderAdjustmentFinance } from './order-adjustment.finance';
+import { AuditService } from '../../audit/audit.service';
 
 const TENANT_A = 'tenant-aaa-111';
 const ORDER_ID = 'order-1';
@@ -92,10 +93,12 @@ describe('AdjustOrderItemUseCase', () => {
   let prisma: ReturnType<typeof createMockPrisma>;
   let tx: MockTx;
   let settlements: { settleWithin: jest.Mock };
+  let audit: { record: jest.Mock };
 
   beforeEach(async () => {
     tx = createMockTx();
     prisma = createMockPrisma(tx);
+    audit = { record: jest.fn().mockResolvedValue(undefined) };
     settlements = {
       settleWithin: jest.fn().mockResolvedValue({ status: 'PAID', accountId: 'acc-drawer' }),
     };
@@ -106,6 +109,7 @@ describe('AdjustOrderItemUseCase', () => {
         OrderAdjustmentFinance,
         { provide: PrismaService, useValue: prisma },
         { provide: FinancialSettlementsService, useValue: settlements },
+        { provide: AuditService, useValue: audit },
       ],
     }).compile();
 
@@ -614,6 +618,37 @@ describe('AdjustOrderItemUseCase', () => {
           where: expect.objectContaining({ id: 'pm-de-outro', tenantId: TENANT_A }),
         }),
       );
+    });
+  });
+
+  describe('registro de atividade', () => {
+    it('grava quem fez a devolução, a quantidade e o motivo', async () => {
+      prisma.order.findFirst.mockResolvedValue(makeOrder());
+
+      await useCase.execute(TENANT_A, ORDER_ID, USER_ID, {
+        orderItemId: 'item-1',
+        quantity: 1,
+        reason: 'Não serviu',
+      });
+
+      const entry = audit.record.mock.calls[0][0];
+      expect(entry).toMatchObject({
+        tenantId: TENANT_A,
+        userId: USER_ID,
+        entity: 'Order',
+        entityId: ORDER_ID,
+        action: 'UPDATE',
+      });
+      expect(entry.description).toContain('Devolução');
+      expect(entry.description).toContain('Não serviu');
+    });
+
+    it('não grava quando a operação é recusada', async () => {
+      prisma.order.findFirst.mockResolvedValue(makeOrder());
+      await expect(
+        useCase.execute(TENANT_A, ORDER_ID, USER_ID, { orderItemId: 'outro', reason: 'x' }),
+      ).rejects.toThrow();
+      expect(audit.record).not.toHaveBeenCalled();
     });
   });
 });

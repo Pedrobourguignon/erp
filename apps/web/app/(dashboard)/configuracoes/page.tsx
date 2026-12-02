@@ -1,11 +1,13 @@
 "use client";
 
-import { Building2, Users, CreditCard, Receipt } from "lucide-react";
+import { Building2, Users, CreditCard, Receipt, History } from "lucide-react";
 import React, { useState } from "react";
 
 import { RequirePermission } from "@/components/auth/require-permission";
+import { usePermissions } from "@/hooks/use-permissions";
 import { cn } from "@/lib/utils";
 
+import { ActivityTab } from "./_components/activity-tab";
 import { CompanyTab } from "./_components/company-tab";
 import { PlanTab } from "./_components/plan-tab";
 import { ReceiptSettingsTab } from "./_components/receipt-settings-tab";
@@ -17,6 +19,7 @@ const tabs = [
   { id: "empresa", label: "Empresa", icon: Building2 },
   { id: "recibo", label: "Recibo", icon: Receipt },
   { id: "usuarios", label: "Usuários", icon: Users },
+  { id: "atividades", label: "Atividades", icon: History, permission: "audit:read" },
   { id: "plano", label: "Plano", icon: CreditCard },
 ] as const;
 
@@ -26,6 +29,9 @@ type TabId = (typeof tabs)[number]["id"];
 
 function SettingsPageContent() {
   const [activeTab, setActiveTab] = useState<TabId>("empresa");
+  const { can } = usePermissions();
+  // A aba some para quem não pode vê-la; a API recusa com 403 de qualquer jeito.
+  const visibleTabs = tabs.filter((tab) => !("permission" in tab) || can(tab.permission));
 
   return (
     <div className="space-y-6">
@@ -35,7 +41,7 @@ function SettingsPageContent() {
       </div>
 
       <div className="flex gap-1 overflow-x-auto border-b">
-        {tabs.map((tab) => (
+        {visibleTabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
@@ -56,6 +62,7 @@ function SettingsPageContent() {
       {activeTab === "empresa" && <CompanyTab />}
       {activeTab === "recibo" && <ReceiptSettingsTab />}
       {activeTab === "usuarios" && <UsersTab />}
+      {activeTab === "atividades" && can("audit:read") && <ActivityTab />}
       {activeTab === "plano" && <PlanTab />}
     </div>
   );

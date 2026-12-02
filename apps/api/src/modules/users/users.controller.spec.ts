@@ -118,9 +118,9 @@ describe('UsersController', () => {
       const created = makeUser();
       service.create.mockResolvedValue(created);
 
-      const result = await controller.create(TENANT_ID, dto as any);
+      const result = await controller.create(TENANT_ID, 'actor-1', dto as any);
 
-      expect(service.create).toHaveBeenCalledWith(TENANT_ID, dto);
+      expect(service.create).toHaveBeenCalledWith(TENANT_ID, 'actor-1', dto);
       expect(result).toEqual({ success: true, data: created });
     });
 
@@ -137,9 +137,9 @@ describe('UsersController', () => {
       const inviteResult = { message: 'Invite sent' };
       service.invite.mockResolvedValue(inviteResult);
 
-      const result = await controller.invite(TENANT_ID, dto as any);
+      const result = await controller.invite(TENANT_ID, 'actor-1', dto as any);
 
-      expect(service.invite).toHaveBeenCalledWith(TENANT_ID, dto);
+      expect(service.invite).toHaveBeenCalledWith(TENANT_ID, 'actor-1', dto);
       expect(result).toEqual({ success: true, data: inviteResult });
     });
 
@@ -156,9 +156,9 @@ describe('UsersController', () => {
       const updated = { ...makeUser(), name: 'Updated Name' };
       service.update.mockResolvedValue(updated);
 
-      const result = await controller.update(TENANT_ID, 'user-uuid-001', dto as any);
+      const result = await controller.update(TENANT_ID, 'actor-1', 'user-uuid-001', dto as any);
 
-      expect(service.update).toHaveBeenCalledWith(TENANT_ID, 'user-uuid-001', dto);
+      expect(service.update).toHaveBeenCalledWith(TENANT_ID, 'actor-1', 'user-uuid-001', dto);
       expect(result).toEqual({ success: true, data: updated });
     });
 
@@ -173,9 +173,9 @@ describe('UsersController', () => {
     it('should call service.delete with tenantId and id', async () => {
       service.delete.mockResolvedValue(undefined);
 
-      await controller.delete(TENANT_ID, 'user-uuid-001');
+      await controller.delete(TENANT_ID, 'actor-1', 'user-uuid-001');
 
-      expect(service.delete).toHaveBeenCalledWith(TENANT_ID, 'user-uuid-001');
+      expect(service.delete).toHaveBeenCalledWith(TENANT_ID, 'actor-1', 'user-uuid-001');
     });
 
     it('should require users:delete permission', () => {

@@ -1,3 +1,4 @@
+import { AuditService } from '../../audit/audit.service';
 import {
   BadRequestException,
   Injectable,
@@ -98,6 +99,7 @@ export class AdjustOrderItemUseCase {
   constructor(
     private readonly prisma: PrismaService,
     private readonly finance: OrderAdjustmentFinance,
+    private readonly audit: AuditService,
   ) {}
 
   async execute(
@@ -117,6 +119,23 @@ export class AdjustOrderItemUseCase {
         `item ${plan.item.id} x${plan.quantity} (diff ${plan.math.difference}, ` +
         `settled ${outcome.settled}) by ${userId} tenant ${tenantId}`,
     );
+
+    const kind = plan.replacement ? 'Troca' : 'Devolução';
+    await this.audit.record({
+      tenantId,
+      userId,
+      entity: 'Order',
+      entityId: orderId,
+      action: 'UPDATE',
+      description: `${kind} de ${plan.quantity} un. no pedido ${plan.order.orderNumber}${command.reason ? `. Motivo: ${command.reason}` : ''}`,
+      metadata: {
+        orderNumber: plan.order.orderNumber,
+        orderItemId: plan.item.id,
+        quantity: plan.quantity,
+        difference: plan.math.difference,
+        reason: command.reason ?? null,
+      },
+    });
 
     return {
       adjustmentId: outcome.adjustmentId,
