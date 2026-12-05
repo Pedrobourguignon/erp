@@ -223,3 +223,28 @@ describe('audit:read (histórico de atividades)', () => {
     }
   });
 });
+
+describe('labels (etiquetas de produto)', () => {
+  it('imprimir e editar modelos são permissões separadas', () => {
+    expect(PERMISSIONS).toEqual(expect.arrayContaining(['labels:read', 'labels:print', 'labels:manage']));
+  });
+
+  it('o vendedor reimprime etiqueta, mas não muda o modelo', () => {
+    expect(getRolePermissions('seller')).toEqual(expect.arrayContaining(['labels:read', 'labels:print']));
+    expect(getRolePermissions('seller')).not.toContain('labels:manage');
+  });
+
+  it('estoquista e gerente imprimem e editam modelos', () => {
+    for (const role of ['warehouse', 'manager']) {
+      expect(getRolePermissions(role)).toEqual(
+        expect.arrayContaining(['labels:read', 'labels:print', 'labels:manage']),
+      );
+    }
+  });
+
+  it('o visualizador só vê; o financeiro não tem etiquetas', () => {
+    expect(getRolePermissions('viewer')).toContain('labels:read');
+    expect(getRolePermissions('viewer')).not.toContain('labels:print');
+    expect(getRolePermissions('financial').filter((p) => p.startsWith('labels:'))).toEqual([]);
+  });
+});

@@ -8,11 +8,14 @@ import {
   Package,
   DollarSign,
   Barcode,
+  ListPlus,
+  Tags,
 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import React, { useState } from "react";
 
+import { Can } from "@/components/auth/can";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -21,6 +24,7 @@ import { useToast } from "@/components/ui/toast";
 import { Tooltip } from "@/components/ui/tooltip";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { useProduct, useDeleteProduct } from "@/hooks/use-products";
+import { useQueueProducts } from "@/hooks/use-queue-products";
 import { getMutationErrorMessage } from "@/lib/mutation-error";
 import { formatCurrency } from "@/lib/utils";
 
@@ -46,6 +50,7 @@ export default function ProductDetailPage() {
   const { data: productResp, isLoading } = useProduct(productId);
   const deleteProduct = useDeleteProduct();
   const { addToast } = useToast();
+  const labelQueue = useQueueProducts();
   const [showDelete, setShowDelete] = useState(false);
 
   const product = productResp?.data as ProductDetail | undefined;
@@ -109,6 +114,25 @@ export default function ProductDetailPage() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <Can permission="labels:print">
+            <Button variant="outline" asChild>
+              <Link href={`/estoque/etiquetas/imprimir?produtos=${productId}`}>
+                <Tags className="mr-2 h-4 w-4" />
+                Etiqueta
+              </Link>
+            </Button>
+            <Tooltip content="Pôr na fila de etiquetas">
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Pôr na fila de etiquetas"
+                disabled={labelQueue.isPending}
+                onClick={() => void labelQueue.queue([productId])}
+              >
+                <ListPlus className="h-4 w-4" />
+              </Button>
+            </Tooltip>
+          </Can>
           <Link href={`/estoque/produtos/${productId}/edit`}>
             <Button variant="outline">
               <Edit className="mr-2 h-4 w-4" />

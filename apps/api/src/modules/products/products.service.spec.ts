@@ -812,6 +812,19 @@ describe('ProductsService', () => {
       expect(entry.newData).toMatchObject({ salePrice: 19.9 });
     });
 
+    it('update: o preço promocional também entra no histórico (a etiqueta muda)', async () => {
+      prisma.product.findFirst.mockResolvedValue(makeProduct({ name: 'Widget', salePrice: 20, costPrice: 10, promoPrice: null }));
+      prisma.product.update.mockResolvedValue(makeProduct({ name: 'Widget', salePrice: 20, costPrice: 10, promoPrice: 14.9 }));
+
+      await service.update(TENANT_A, 'prod-001', { promoPrice: 14.9 } as never, 'user-77');
+
+      const entry = audit.record.mock.calls[0][0];
+      const text = entry.description.replace(/\u00a0/g, ' ');
+      expect(text).toContain('preço promocional de sem promoção para R$ 14,90');
+      expect(entry.oldData).toEqual({ promoPrice: null });
+      expect(entry.newData).toEqual({ promoPrice: 14.9 });
+    });
+
     it('update sem mudança de preço não grava histórico', async () => {
       prisma.product.findFirst.mockResolvedValue(makeProduct());
       prisma.product.update.mockResolvedValue(makeProduct());

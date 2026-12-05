@@ -24,6 +24,7 @@ import { z } from "zod";
 import { FileUpload, type UploadedFile } from "@/components/forms/file-upload";
 import { MoneyInput } from "@/components/forms/money-input";
 import { SearchableSelect } from "@/components/forms/searchable-select";
+import { GenerateBarcodeButton, InternalBarcodeHint } from "@/components/products/generate-barcode-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -610,13 +611,18 @@ export default function NewProductPage() {
                   {errors.cest ? <p className="text-xs text-destructive">{errors.cest.message}</p> : null}
                 </div>
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">EAN / GTIN</label>
-                  <Input
-                    {...register("ean")}
-                    placeholder="Código de barras"
-                    maxLength={18}
-                  />
+                  <label htmlFor="produto-ean" className="text-sm font-medium">EAN / GTIN</label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="produto-ean"
+                      {...register("ean")}
+                      placeholder="Código de barras"
+                      maxLength={18}
+                    />
+                    <GenerateBarcodeButton current={watch("ean")} onCode={(code) => setValue("ean", code, { shouldValidate: true, shouldDirty: true })} />
+                  </div>
                   {errors.ean ? <p className="text-xs text-destructive">{errors.ean.message}</p> : null}
+                  <InternalBarcodeHint value={watch("ean")} />
                 </div>
                 <div className="space-y-1">
                   <label className="text-sm font-medium">CFOP</label>

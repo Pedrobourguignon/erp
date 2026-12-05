@@ -16,6 +16,7 @@ const EXTRA_LABELS: Record<string, string> = {
   perfil: "Perfil",
   configuracoes: "Configurações",
   clientes: "Clientes",
+  imprimir: "Imprimir",
 };
 
 /** Rótulo conhecido para um caminho, vindo do menu. */

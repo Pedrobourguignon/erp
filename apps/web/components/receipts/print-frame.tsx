@@ -4,27 +4,9 @@ import type { ReceiptFormat } from "@erp/shared-types";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { copyStyles } from "@/lib/print-styles";
 import { printWindow } from "@/lib/print-window";
 import { pxToMm, receiptPageCss } from "@/lib/receipt-format";
-
-const STYLE_TIMEOUT_MS = 2000;
-
-/** Copies the page styles into the frame, so the receipt keeps its classes. */
-function copyStyles(target: Document): Promise<void> {
-  const loads: Promise<void>[] = [];
-  document.querySelectorAll('style, link[rel="stylesheet"]').forEach((node) => {
-    const clone = node.cloneNode(true) as HTMLElement;
-    if (clone instanceof HTMLLinkElement) {
-      loads.push(new Promise((resolve) => {
-        clone.onload = () => resolve();
-        clone.onerror = () => resolve();
-      }));
-    }
-    target.head.appendChild(clone);
-  });
-  const timeout = new Promise<void>((resolve) => setTimeout(resolve, STYLE_TIMEOUT_MS));
-  return Promise.race([Promise.all(loads).then(() => undefined), timeout]);
-}
 
 /**
  * Prints `children` from a hidden iframe: the seller never leaves the screen

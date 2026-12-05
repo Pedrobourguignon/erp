@@ -344,41 +344,44 @@ model Tenant {
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
-  users                  User[]
-  roles                  Role[]
-  products               Product[]
-  categories             Category[]
-  brands                 Brand[]
-  suppliers              Supplier[]
-  goodsReceipts          GoodsReceipt[]
-  supplierProductCodes   SupplierProductCode[]
-  warehouses             Warehouse[]
-  orders                 Order[]
-  quotations             Quotation[]
-  purchaseOrders         PurchaseOrder[]
-  financialAccounts      FinancialAccount[]
-  accountsReceivable     AccountsReceivable[]
-  accountsPayable        AccountsPayable[]
-  financialTransactions  FinancialTransaction[]
-  invoices               Invoice[]
-  taxRules               TaxRule[]
-  cfops                  Cfop[]
-  customers              Customer[]
-  leads                  Lead[]
-  marketplaceConnections MarketplaceConnection[]
-  notifications          Notification[]
-  salesChannels          SalesChannel[]
-  costCenters            CostCenter[]
-  chartOfAccounts        ChartOfAccounts[]
-  auditLogs              AuditLog[]
-  paymentMethods         PaymentMethod[]
-  cardMachines           CardMachine[]
-  paymentConditions      PaymentCondition[]
-  orderPayments          OrderPayment[]
-  orderAdjustments       OrderAdjustment[]
-  cashRegisters          CashRegister[]
-  cashRegisterSessions   CashRegisterSession[]
-  cashRegisterMovements  CashRegisterMovement[]
+  users                   User[]
+  roles                   Role[]
+  labelTemplates          LabelTemplate[]
+  labelQueue              LabelQueueItem[]
+  internalBarcodeSequence InternalBarcodeSequence?
+  products                Product[]
+  categories              Category[]
+  brands                  Brand[]
+  suppliers               Supplier[]
+  goodsReceipts           GoodsReceipt[]
+  supplierProductCodes    SupplierProductCode[]
+  warehouses              Warehouse[]
+  orders                  Order[]
+  quotations              Quotation[]
+  purchaseOrders          PurchaseOrder[]
+  financialAccounts       FinancialAccount[]
+  accountsReceivable      AccountsReceivable[]
+  accountsPayable         AccountsPayable[]
+  financialTransactions   FinancialTransaction[]
+  invoices                Invoice[]
+  taxRules                TaxRule[]
+  cfops                   Cfop[]
+  customers               Customer[]
+  leads                   Lead[]
+  marketplaceConnections  MarketplaceConnection[]
+  notifications           Notification[]
+  salesChannels           SalesChannel[]
+  costCenters             CostCenter[]
+  chartOfAccounts         ChartOfAccounts[]
+  auditLogs               AuditLog[]
+  paymentMethods          PaymentMethod[]
+  cardMachines            CardMachine[]
+  paymentConditions       PaymentCondition[]
+  orderPayments           OrderPayment[]
+  orderAdjustments        OrderAdjustment[]
+  cashRegisters           CashRegister[]
+  cashRegisterSessions    CashRegisterSession[]
+  cashRegisterMovements   CashRegisterMovement[]
 
   @@index([document])
   @@index([status])
@@ -519,7 +522,8 @@ model Category {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  products Product[]
+  products      Product[]
+  labelTemplate LabelTemplateCategory?
 
   @@unique([tenantId, slug])
   @@index([tenantId])
@@ -539,7 +543,8 @@ model Brand {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  products Product[]
+  products      Product[]
+  labelTemplate LabelTemplateBrand?
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -622,13 +627,13 @@ model Product {
 
   // Preços
   /// Custo médio ponderado do estoque, atualizado a cada entrada (ADR 0004).
-  costPrice  Decimal  @default(0) @db.Decimal(15, 4)
-  salePrice  Decimal  @default(0) @db.Decimal(15, 4)
+  costPrice        Decimal   @default(0) @db.Decimal(15, 4)
+  salePrice        Decimal   @default(0) @db.Decimal(15, 4)
   /// Custo unitário da última compra (nota/entrada de compra) e quando foi.
   lastPurchaseCost Decimal?  @db.Decimal(15, 4)
   lastPurchaseAt   DateTime?
-  promoPrice Decimal? @db.Decimal(15, 4)
-  markup     Decimal? @db.Decimal(10, 4)
+  promoPrice       Decimal?  @db.Decimal(15, 4)
+  markup           Decimal?  @db.Decimal(10, 4)
 
   // Dimensões e peso
   weight Decimal? @db.Decimal(10, 3) // kg
@@ -670,6 +675,7 @@ model Product {
   quotationItems      QuotationItem[]
   purchaseOrderItems  PurchaseOrderItem[]
   marketplaceListings MarketplaceListing[]
+  labelQueue          LabelQueueItem[]
 
   @@unique([tenantId, sku])
   @@index([tenantId])
@@ -1460,13 +1466,13 @@ model OrderPayment {
   financialAccountId String?
   financialAccount   FinancialAccount? @relation(fields: [financialAccountId], references: [id])
 
-  amount            Decimal @db.Decimal(15, 2)
+  amount            Decimal  @db.Decimal(15, 2)
   /// Só no dinheiro: quanto o cliente entregou. O troco é `amountTendered - amount`
   /// e nunca é receita (VD-08); fica gravado para o recibo.
   amountTendered    Decimal? @db.Decimal(15, 2)
-  installments      Int     @default(1)
-  authorizationCode String? @db.VarChar(50)
-  notes             String? @db.VarChar(500)
+  installments      Int      @default(1)
+  authorizationCode String?  @db.VarChar(50)
+  notes             String?  @db.VarChar(500)
 
   createdAt DateTime @default(now())
 
@@ -2082,12 +2088,12 @@ model GoodsReceipt {
   series     String
   issuedDate DateTime // data civil: meia-noite no fuso do lojista
 
-  supplierId String
-  supplier   Supplier @relation(fields: [supplierId], references: [id])
+  supplierId  String
+  supplier    Supplier  @relation(fields: [supplierId], references: [id])
   warehouseId String
   warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
 
-  totalAmount Decimal @db.Decimal(15, 2) // vNF
+  totalAmount Decimal  @db.Decimal(15, 2) // vNF
   createdById String
   createdAt   DateTime @default(now())
 
@@ -2107,12 +2113,12 @@ model GoodsReceiptItem {
   product   Product @relation(fields: [productId], references: [id])
   variantId String?
 
-  line         Int
-  supplierCode String
-  description  String
-  quantity     Int
-  unitCost     Decimal @db.Decimal(15, 4) // custo de aquisição por unidade
-  totalCost    Decimal @db.Decimal(15, 2)
+  line           Int
+  supplierCode   String
+  description    String
+  quantity       Int
+  unitCost       Decimal @db.Decimal(15, 4) // custo de aquisição por unidade
+  totalCost      Decimal @db.Decimal(15, 2)
   createdProduct Boolean @default(false) // o produto nasceu nesta nota
 
   @@index([receiptId])
@@ -2141,4 +2147,114 @@ model SupplierProductCode {
   @@unique([tenantId, supplierId, supplierCode])
   @@index([productId])
   @@map("supplier_product_codes")
+}
+
+// ─── Etiquetas ──────────────────────────────────────────────────────────
+
+/// Folha (A4/Carta, impressora comum) ou rolo (impressora térmica).
+enum LabelMedia {
+  SHEET
+  ROLL
+}
+
+/// Modelo de etiqueta de produto: o papel, a grade e o desenho, em mm.
+/// O desenho (`elements`) é validado por `labelTemplateSchema` (@erp/validators).
+model LabelTemplate {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  name  String     @db.VarChar(100)
+  media LabelMedia
+
+  pageWidthMm   Float
+  pageHeightMm  Float
+  labelWidthMm  Float
+  labelHeightMm Float
+  columns       Int
+  rows          Int
+  marginTopMm   Float
+  marginLeftMm  Float
+  gapXMm        Float
+  gapYMm        Float
+
+  elements Json
+
+  /// O modelo usado quando nem a categoria nem a marca do produto têm um.
+  /// No máximo um por empresa (índice parcial na migration).
+  /// `{{parcelado}}`: em até quantas vezes (1 = não mostra) e a parcela mínima, em centavos.
+  installments        Int     @default(3)
+  minInstallmentCents Int     @default(0)
+  isDefault           Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  categories LabelTemplateCategory[]
+  brands     LabelTemplateBrand[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@map("label_templates")
+}
+
+/// Categoria que imprime com um modelo. Uma categoria tem no máximo um modelo;
+/// as subcategorias herdam o da categoria-pai mais próxima.
+model LabelTemplateCategory {
+  id         String        @id @default(cuid())
+  tenantId   String
+  templateId String
+  template   LabelTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  categoryId String        @unique
+  category   Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([templateId])
+  @@map("label_template_categories")
+}
+
+/// Marca que imprime com um modelo, usada quando a categoria não tem um.
+model LabelTemplateBrand {
+  id         String        @id @default(cuid())
+  tenantId   String
+  templateId String
+  template   LabelTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  brandId    String        @unique
+  brand      Brand         @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([templateId])
+  @@map("label_template_brands")
+}
+
+/// Fila de impressão de etiquetas: qualquer tela põe, a estação de etiquetas imprime e tira.
+/// `itemKey` é `productId` ou `productId:variantId` (variação nula não entra em índice único).
+model LabelQueueItem {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  itemKey   String
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId String?
+  quantity  Int
+
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, itemKey])
+  @@index([tenantId, createdAt])
+  @@map("label_queue_items")
+}
+
+/// Sequência dos códigos de barras internos (EAN-13 prefixo 20) da empresa. Só avança.
+model InternalBarcodeSequence {
+  tenantId   String   @id
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lastNumber Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  @@map("internal_barcode_sequences")
 }

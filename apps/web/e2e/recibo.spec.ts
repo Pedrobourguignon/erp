@@ -1,8 +1,8 @@
-import type { Page } from "@playwright/test";
-
 import {
   test,
   expect,
+  capturePrints,
+  printed,
   createCustomer,
   ensureOpenCashSession,
   ensureSellableProduct,
@@ -19,39 +19,6 @@ import {
  * prova é esse conteúdo — mais o efeito do outro lado: o troco gravado no
  * pagamento do pedido e a 2ª via contada pelo servidor.
  */
-
-interface PrintedPage {
-  text: string;
-  head: string;
-}
-
-/** Replaces the print dialog of every frame with a record of its content. */
-async function capturePrints(page: Page) {
-  await page.addInitScript(() => {
-    const prints: { text: string; head: string }[] = [];
-    (window as unknown as { __prints: typeof prints }).__prints = prints;
-    const original = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentWindow")!;
-    Object.defineProperty(HTMLIFrameElement.prototype, "contentWindow", {
-      get() {
-        const win = original.get!.call(this) as (Window & { __captured?: boolean }) | null;
-        if (win && !win.__captured) {
-          win.__captured = true;
-          win.print = () => {
-            prints.push({ text: win.document.body.innerText, head: win.document.head.innerHTML });
-          };
-        }
-        return win;
-      },
-    });
-  });
-}
-
-async function printed(page: Page, count: number): Promise<PrintedPage[]> {
-  await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __prints: unknown[] }).__prints.length))
-    .toBe(count);
-  return page.evaluate(() => (window as unknown as { __prints: PrintedPage[] }).__prints);
-}
 
 async function setReceiptFormat(client: ApiClient, receiptFormat: string) {
   const response = await client.patch("/tenants/current", { receiptFormat });

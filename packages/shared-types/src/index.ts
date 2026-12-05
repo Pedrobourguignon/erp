@@ -434,3 +434,83 @@ export interface OrderActivityEntry {
   description: string | null;
   user: { id: string; name: string } | null;
 }
+
+// ─── Etiquetas ──────────────────────────────────────────────────────────
+
+/** `GET /labels/templates` — o desenho (`elements`) segue `LabelElement` de `@erp/validators`. */
+export interface LabelTemplateResponse {
+  id: string;
+  name: string;
+  media: 'SHEET' | 'ROLL';
+  pageWidthMm: number;
+  pageHeightMm: number;
+  labelWidthMm: number;
+  labelHeightMm: number;
+  columns: number;
+  rows: number;
+  marginTopMm: number;
+  marginLeftMm: number;
+  gapXMm: number;
+  gapYMm: number;
+  /** `{{parcelado}}`: em até quantas vezes (1 = não mostra parcelado). */
+  installments: number;
+  /** Parcela mínima, em centavos (0 = sem mínimo). */
+  minInstallmentCents: number;
+  elements: unknown[];
+  isDefault: boolean;
+  /** Categorias que imprimem com este modelo (as subcategorias herdam). */
+  categories: { id: string; name: string }[];
+  brands: { id: string; name: string }[];
+  updatedAt: string;
+}
+
+/** Uma linha a imprimir: um produto, ou uma variação dele. */
+export interface LabelItemResponse {
+  key: string;
+  productId: string;
+  variantId: string | null;
+  name: string;
+  variantName: string | null;
+  sku: string;
+  ean: string | null;
+  salePrice: number;
+  promoPrice: number | null;
+  categoryName: string | null;
+  brandName: string | null;
+  /** Saldo (nunca negativo) no depósito escolhido — a quantidade sugerida. */
+  stock: number;
+  templateId: string | null;
+  templateSource: 'category' | 'brand' | 'default' | null;
+}
+
+/** `POST /labels/items` */
+export interface LabelItemsResponse {
+  companyName: string;
+  /** Hoje no fuso da empresa, `YYYY-MM-DD`. */
+  todayKey: string;
+  items: LabelItemResponse[];
+}
+
+/** Uma linha sugerida por uma origem de etiquetas (entrada de estoque, preço alterado, fila). */
+export interface LabelSuggestionLine {
+  /** `productId` ou `productId:variantId`. Sem variação, vale para todas as do produto. */
+  key: string;
+  productId: string;
+  variantId: string | null;
+  /** Etiquetas sugeridas; `null` deixa a tela decidir (uma de cada). */
+  quantity: number | null;
+}
+
+/** `POST /labels/suggestions` */
+export interface LabelSuggestionsResponse {
+  lines: LabelSuggestionLine[];
+}
+
+/** `GET /labels/queue` */
+export interface LabelQueueEntryResponse {
+  key: string;
+  productId: string;
+  variantId: string | null;
+  quantity: number;
+  createdAt: string;
+}

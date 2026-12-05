@@ -356,25 +356,30 @@ export class ProductsService {
     return product;
   }
 
-  /** Preço de venda ou de custo mudou: quem mexeu, de quanto para quanto. */
+  /** Preço de venda, promocional ou de custo mudou: quem mexeu, de quanto para quanto. */
   private async recordPriceChange(
     tenantId: string,
     actorId: string | undefined,
-    before: { id: string; name: string; sku: string; salePrice: unknown; costPrice: unknown },
-    after: { salePrice: unknown; costPrice: unknown },
+    before: { id: string; name: string; sku: string; salePrice: unknown; costPrice: unknown; promoPrice?: unknown },
+    after: { salePrice: unknown; costPrice: unknown; promoPrice?: unknown },
   ): Promise<void> {
     const parts: string[] = [];
-    const oldData: Record<string, number> = {};
-    const newData: Record<string, number> = {};
+    const oldData: Record<string, number | null> = {};
+    const newData: Record<string, number | null> = {};
+    // A promoção pode não existir (null): "sem promoção" em vez de R$ 0,00.
+    const price = (v: unknown, optional: boolean) =>
+      optional && (v === null || v === undefined) ? null : toMoney(Number(v));
     const fields = [
-      ['salePrice', 'preço de venda'],
-      ['costPrice', 'custo'],
+      ['salePrice', 'preço de venda', false],
+      ['promoPrice', 'preço promocional', true],
+      ['costPrice', 'custo', false],
     ] as const;
-    for (const [field, label] of fields) {
-      const from = toMoney(Number(before[field]));
-      const to = toMoney(Number(after[field]));
+    for (const [field, label, optional] of fields) {
+      const from = price(before[field], optional);
+      const to = price(after[field], optional);
       if (from !== to) {
-        parts.push(`${label} de ${formatBRL(from)} para ${formatBRL(to)}`);
+        const show = (v: number | null) => (v === null ? 'sem promoção' : formatBRL(v));
+        parts.push(`${label} de ${show(from)} para ${show(to)}`);
         oldData[field] = from;
         newData[field] = to;
       }

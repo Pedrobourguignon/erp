@@ -85,6 +85,11 @@ export const PERMISSIONS = [
   'payment-methods:read',
   'payment-conditions:read',
   'cash-registers:read-session',
+  // Product labels — printing is separate from editing the templates: the
+  // seller reprints a price tag, the manager designs it.
+  'labels:read',
+  'labels:print',
+  'labels:manage',
 ] as const;
 
 export type PermissionName = (typeof PERMISSIONS)[number];
@@ -144,6 +149,9 @@ export const PERMISSION_DESCRIPTIONS: Record<PermissionName, string> = {
   'payment-methods:read': 'Visualizar formas de pagamento',
   'payment-conditions:read': 'Visualizar condições de pagamento',
   'cash-registers:read-session': 'Consultar a sessão de caixa aberta',
+  'labels:read': 'Ver modelos de etiqueta',
+  'labels:print': 'Imprimir etiquetas de produtos',
+  'labels:manage': 'Criar e editar modelos de etiqueta',
 };
 
 export interface PermissionParts {
@@ -218,6 +226,7 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       if (p.resource === 'payment-methods') return p.action === 'read';
       if (p.resource === 'payment-conditions') return p.action === 'read';
       if (p.resource === 'cash-registers') return p.action === 'read-session';
+      if (p.resource === 'labels') return ['read', 'print'].includes(p.action);
       return false;
     },
   },
@@ -226,6 +235,7 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
     description: 'Estoquista – gestão de estoque e produtos',
     grants: (p) => {
       if (p.resource === 'inventory') return true;
+      if (p.resource === 'labels') return true;
       if (p.resource === 'products') return ['read', 'update'].includes(p.action);
       if (p.resource === 'purchases') return p.action === 'read';
       return false;
