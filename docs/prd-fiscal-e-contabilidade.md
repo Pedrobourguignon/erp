@@ -172,7 +172,7 @@ RASCUNHO → PROCESSANDO → AUTORIZADA → (CANCELADA | corrigida por CC-e)
 |---|---|---|
 | Empresa | código IBGE do município, IE, IM, CNAE, CRT, série padrão, CSC/ID token da NFC-e | emitente da nota (endereço, telefone e `taxRegime` já existem no `Tenant`) |
 | Cliente | IE, indicador de IE (contribuinte, isento, não contribuinte), código IBGE no endereço | destinatário |
-| Produto | origem da mercadoria (0–8), unidade comercial e tributável, grupo fiscal, cBenef, cClassTrib | itens da nota (NCM, CEST, CFOP e EAN já existem e já são validados) |
+| Produto | origem da mercadoria (0–8), unidade comercial e tributável, grupo fiscal, cBenef, cClassTrib | itens da nota (NCM, CEST, CFOP e EAN já existem e já são validados; EAN interno da loja, prefixo 20 — `isInternalBarcode` —, sai como `SEM GTIN`, ADR 0009) |
 | Forma de pagamento | `fiscalCode` (tPag) já existe; falta validar contra a tabela da Sefaz | grupo de pagamento da nota |
 | `InvoiceItem` | quantidade decimal (hoje é `Int`), grupo IBS/CBS, ST, FCP, origem, unidade | layout atual |
 

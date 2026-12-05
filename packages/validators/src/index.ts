@@ -92,3 +92,6 @@ export * from './br-documents';
 export * from './br-fiscal';
 export * from './password';
 export * from './card-receivables';
+export * from './label-variables';
+export * from './label-template';
+export * from './label-presets';

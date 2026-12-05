@@ -41,6 +41,7 @@ export const NAV_ITEMS: NavItem[] = [
       { title: "Produtos", href: "/estoque/produtos", permission: "products:read" },
       { title: "Categorias", href: "/estoque/categorias", permission: "products:read" },
       { title: "Marcas", href: "/estoque/marcas", permission: "products:read" },
+      { title: "Etiquetas", href: "/estoque/etiquetas", permission: "labels:read" },
       { title: "Movimentações", href: "/estoque/movimentacoes", permission: "inventory:read" },
       { title: "Depósitos", href: "/estoque/depositos", permission: "inventory:read" },
       { title: "Alertas", href: "/estoque/alertas", permission: "inventory:read" },

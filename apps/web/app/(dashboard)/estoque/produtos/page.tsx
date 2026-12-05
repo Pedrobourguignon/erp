@@ -7,6 +7,9 @@ import {
   Plus,
   Eye,
   Edit,
+  ListPlus,
+  ScanBarcode,
+  Tags,
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
@@ -38,7 +41,9 @@ import {
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useToast } from "@/components/ui/toast";
 import { Tooltip } from "@/components/ui/tooltip";
+import { useFillProductBarcodes } from "@/hooks/use-fill-product-barcodes";
 import { useFilters } from "@/hooks/use-filters";
+import { usePermissions } from "@/hooks/use-permissions";
 import {
   useProducts,
   useDeleteProduct,
@@ -46,6 +51,7 @@ import {
   useBrands,
   productKeys,
 } from "@/hooks/use-products";
+import { useQueueProducts } from "@/hooks/use-queue-products";
 import { getApiErrorMessage } from "@/lib/api";
 import { toCategoryOptions, toEntityOptions } from "@/lib/category-options";
 
@@ -228,6 +234,9 @@ const statusOptions: { value: ProductStatus | ""; label: string }[] = [
 
 export default function ProductsListPage() {
   const router = useRouter();
+  const { can } = usePermissions();
+  const labelQueue = useQueueProducts();
+  const barcodes = useFillProductBarcodes();
 
   // State
   const [page, setPage] = useState(1);
@@ -382,6 +391,31 @@ export default function ProductsListPage() {
         sort={sort}
         onSortChange={setSort}
         exportCsv
+        selectable={can("labels:print") || can("products:update")}
+        bulkActions={[
+          ...(can("products:update")
+            ? [{
+                label: "Gerar código de barras",
+                icon: <ScanBarcode className="mr-2 h-4 w-4" />,
+                variant: "outline" as const,
+                onClick: (ids: string[]) => void barcodes.fill(ids),
+              }]
+            : []),
+          ...(can("labels:print") ? [
+          {
+            label: "Imprimir etiquetas",
+            icon: <Tags className="mr-2 h-4 w-4" />,
+            variant: "outline" as const,
+            onClick: (ids: string[]) => router.push(`/estoque/etiquetas/imprimir?produtos=${ids.join(",")}`),
+          },
+          {
+            label: "Pôr na fila de etiquetas",
+            icon: <ListPlus className="mr-2 h-4 w-4" />,
+            variant: "outline" as const,
+            onClick: (ids: string[]) => void labelQueue.queue(ids),
+          },
+          ] : []),
+        ]}
         isLoading={isLoading}
         error={error}
         onRetry={refetch}

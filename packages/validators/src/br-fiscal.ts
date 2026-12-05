@@ -73,6 +73,40 @@ export function isValidGTIN(value: string | null | undefined): boolean {
   return (10 - (sum % 10)) % 10 === expected;
 }
 
+/** Dígito verificador GTIN (pesos 3 e 1 da direita para a esquerda) para o corpo sem ele. */
+function gtinCheckDigit(body: string): number {
+  let sum = 0;
+  for (let i = body.length - 1, weight = 3; i >= 0; i -= 1, weight = 4 - weight) {
+    sum += Number(body[i]) * weight;
+  }
+  return (10 - (sum % 10)) % 10;
+}
+
+/** Prefixo dos códigos que o sistema gera: dentro da faixa 20–29 que a GS1 reserva para uso interno. */
+export const INTERNAL_BARCODE_PREFIX = '20';
+const INTERNAL_SEQUENCE_DIGITS = 13 - 1 - INTERNAL_BARCODE_PREFIX.length;
+
+/**
+ * O código interno nº `sequence` da empresa: EAN-13 `20` + sequência de 10
+ * dígitos + verificador. Vale na loja (leitor, etiqueta); na NF-e não é GTIN.
+ */
+export function internalEan13(sequence: number): string {
+  if (!Number.isInteger(sequence) || sequence < 1 || sequence >= 10 ** INTERNAL_SEQUENCE_DIGITS) {
+    throw new RangeError(`Sequência de código interno fora da faixa: ${sequence}`);
+  }
+  const body = INTERNAL_BARCODE_PREFIX + String(sequence).padStart(INTERNAL_SEQUENCE_DIGITS, '0');
+  return body + gtinCheckDigit(body);
+}
+
+/**
+ * EAN-13 da faixa de uso interno (20–29): da própria loja, nunca de fábrica.
+ * A NF-e não aceita esse código no campo de GTIN — o produto sai "SEM GTIN".
+ */
+export function isInternalBarcode(value: string | null | undefined): boolean {
+  const digits = digitsOf(value);
+  return digits.length === 13 && digits[0] === '2';
+}
+
 /** Alias de leitura: no cadastro o campo se chama EAN. */
 export const isValidEAN = isValidGTIN;
 

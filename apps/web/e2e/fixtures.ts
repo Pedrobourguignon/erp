@@ -471,3 +471,38 @@ export function makeEan13(seed: number = Date.now() + Math.floor(Math.random() *
   const sum = [...body].reduce((acc, digit, i) => acc + Number(digit) * (i % 2 === 0 ? 1 : 3), 0);
   return body + String((10 - (sum % 10)) % 10);
 }
+
+// ─── Impressão ──────────────────────────────────────────────────────────
+
+export interface PrintedPage {
+  text: string;
+  head: string;
+}
+
+/** Replaces the print dialog of every frame with a record of its content. */
+export async function capturePrints(page: Page) {
+  await page.addInitScript(() => {
+    const prints: { text: string; head: string }[] = [];
+    (window as unknown as { __prints: typeof prints }).__prints = prints;
+    const original = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentWindow")!;
+    Object.defineProperty(HTMLIFrameElement.prototype, "contentWindow", {
+      get() {
+        const win = original.get!.call(this) as (Window & { __captured?: boolean }) | null;
+        if (win && !win.__captured) {
+          win.__captured = true;
+          win.print = () => {
+            prints.push({ text: win.document.body.innerText, head: win.document.head.innerHTML });
+          };
+        }
+        return win;
+      },
+    });
+  });
+}
+
+export async function printed(page: Page, count: number): Promise<PrintedPage[]> {
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __prints: unknown[] }).__prints.length))
+    .toBe(count);
+  return page.evaluate(() => (window as unknown as { __prints: PrintedPage[] }).__prints);
+}
