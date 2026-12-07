@@ -28,23 +28,10 @@ import {
 import { getMutationErrorMessage } from "@/lib/mutation-error";
 
 import { FieldShell, WarehouseField } from "./movement-fields";
+import { REASONS_BY_TYPE } from "./movement-reasons";
 import { requireVariant, variantFields } from "./movement-variant";
 import { ProductVariantField } from "./product-variant-field";
 
-const REASONS_BY_TYPE: Record<"ENTRY" | "EXIT", { value: MovementReason; label: string }[]> = {
-  ENTRY: [
-    { value: "PURCHASE", label: "Compra" },
-    { value: "RETURN_CUSTOMER", label: "Devolução de cliente" },
-    { value: "PRODUCTION", label: "Produção" },
-    { value: "INITIAL", label: "Saldo inicial" },
-  ],
-  EXIT: [
-    { value: "SALE", label: "Venda" },
-    { value: "RETURN_SUPPLIER", label: "Devolução a fornecedor" },
-    { value: "DAMAGE", label: "Avaria" },
-    { value: "THEFT", label: "Furto/Perda" },
-  ],
-};
 
 // The reason list is already scoped to this form's type, so the ENTRY/EXIT
 // cross-check the single-form version needed no longer has anything to catch.

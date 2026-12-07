@@ -75,7 +75,7 @@ const reasonLabels: Record<MovementReason, string> = {
   PURCHASE: "Compra",
   SALE: "Venda",
   TRANSFER: "Transferência",
-  ADJUSTMENT: "Ajuste manual",
+  ADJUSTMENT: "Ajuste",
   RETURN_CUSTOMER: "Devolução de cliente",
   RETURN_SUPPLIER: "Devolução a fornecedor",
   DAMAGE: "Avaria",
