@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import type { FieldErrors } from "react-hook-form";
 
 import { useToast } from "@/components/ui/toast";
-import { invalidSubmitMessage, totalErrorCount } from "@/lib/form-tabs";
+import { type FieldLabels, invalidFieldsMessage } from "@/lib/form-tabs";
 
 /**
  * Rede de segurança para submit recusado pelo zod.
@@ -17,10 +17,14 @@ import { invalidSubmitMessage, totalErrorCount } from "@/lib/form-tabs";
  * O erro por campo continua sendo a correção principal — este toast é o que
  * garante que nenhum submit fique mudo, mesmo se alguém esquecer um campo.
  *
+ * Com `labels`, o toast diz **quais** campos recusaram ("Corrija o campo
+ * destacado: NCM.") em vez de só contar.
+ *
  * Uso: `handleSubmit(onSubmit, onInvalid)`.
  */
 export function useInvalidSubmit(
-  onBeforeToast?: (errors: FieldErrors) => void
+  onBeforeToast?: (errors: FieldErrors) => void,
+  labels?: FieldLabels
 ) {
   const { addToast } = useToast();
 
@@ -28,10 +32,10 @@ export function useInvalidSubmit(
     (errors: FieldErrors) => {
       onBeforeToast?.(errors);
       addToast(
-        invalidSubmitMessage(totalErrorCount(errors as Record<string, unknown>)),
+        invalidFieldsMessage(errors as Record<string, unknown>, labels),
         "error"
       );
     },
-    [addToast, onBeforeToast]
+    [addToast, onBeforeToast, labels]
   );
 }

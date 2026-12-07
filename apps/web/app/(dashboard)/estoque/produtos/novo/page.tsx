@@ -17,7 +17,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { type FieldErrors, useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -31,13 +31,14 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useCreateProduct, useCategories, useBrands, type ProductFormData } from "@/hooks/use-products";
+import { scheduleScrollToFirstError } from "@/lib/form-errors";
 import {
   countErrorsByTab,
   firstTabWithError,
-  totalErrorCount,
-  invalidSubmitMessage,
+  invalidFieldsMessage,
 } from "@/lib/form-tabs";
 import { getMutationErrorMessage } from "@/lib/mutation-error";
+import { PRODUCT_FIELD_LABELS, PRODUCT_FIELDS_BY_TAB } from "@/lib/product-form-fields";
 import { cn } from "@/lib/utils";
 
 
@@ -46,7 +47,7 @@ import { cn } from "@/lib/utils";
 // Convert NaN to undefined for optional numbers
 const optionalNumber = z.preprocess(
   (val) => (val === "" || val === null || val === undefined || Number.isNaN(val) ? undefined : Number(val)),
-  z.number({ invalid_type_error: "Deve ser um número" }).min(0).optional()
+  z.number({ invalid_type_error: "Deve ser um número" }).min(0, "Não pode ser negativo").optional()
 );
 
 const productSchema = z.object({
@@ -152,26 +153,6 @@ const tabs = [
 
 type TabId = (typeof tabs)[number]["id"];
 
-/**
- * AE-11: quais campos moram em qual aba. Sem este mapa, um erro na aba Preços
- * deixava "Publicar Produto" mudo — o zod recusava, o campo estava oculto e a
- * tela não dizia nada.
- */
-const FIELDS_BY_TAB: Record<TabId, readonly string[]> = {
-  geral: ["name", "sku", "description", "category", "brand", "status"],
-  precos: [
-    "costPrice",
-    "salePrice",
-    "promoPrice",
-    "markup",
-    "defaultMinStock",
-    "confirmNegativeMargin",
-  ],
-  fiscal: ["ncm", "cest", "ean", "cfop"],
-  dimensoes: ["weight", "height", "width", "length"],
-  imagens: [],
-};
-
 const TAB_ORDER = tabs.map((tab) => tab.id);
 
 // ─── Page ───────────────────────────────────────────────────────────────
@@ -179,6 +160,7 @@ const TAB_ORDER = tabs.map((tab) => tab.id);
 export default function NewProductPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<TabId>("geral");
+  const formRef = useRef<HTMLFormElement>(null);
   const [images, setImages] = useState<UploadedFile[]>([]);
 
   const createProduct = useCreateProduct();
@@ -290,6 +272,10 @@ export default function NewProductPage() {
   const fieldError = (field: keyof ProductFormValues) =>
     errors[field]?.message as string | undefined;
 
+  /** O erro embaixo do campo, para quem não tinha onde mostrar o seu. */
+  const errorText = (field: keyof ProductFormValues) =>
+    fieldError(field) ? <p className="text-xs text-destructive">{fieldError(field)}</p> : null;
+
   /**
    * AE-11: o submit recusado tem que dizer onde está o problema. Antes disto o
    * botão "Publicar Produto" simplesmente não fazia nada quando o erro morava
@@ -297,7 +283,7 @@ export default function NewProductPage() {
    */
   const errorsByTab = countErrorsByTab(
     errors as Record<string, unknown>,
-    FIELDS_BY_TAB
+    PRODUCT_FIELDS_BY_TAB
   );
 
   const hasNegativeMargin =
@@ -309,14 +295,14 @@ export default function NewProductPage() {
   const onInvalid = (submitErrors: FieldErrors<ProductFormValues>) => {
     const target = firstTabWithError(
       submitErrors as Record<string, unknown>,
-      FIELDS_BY_TAB,
+      PRODUCT_FIELDS_BY_TAB,
       TAB_ORDER
     );
     if (target) {setActiveTab(target as TabId);}
+    // Leva até o campo, já marcado em vermelho, e diz qual é no toast.
+    scheduleScrollToFirstError(() => formRef.current);
     addToast(
-      invalidSubmitMessage(
-        totalErrorCount(submitErrors as Record<string, unknown>)
-      ),
+      invalidFieldsMessage(submitErrors as Record<string, unknown>, PRODUCT_FIELD_LABELS),
       "error"
     );
   };
@@ -342,7 +328,7 @@ export default function NewProductPage() {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit((data) => onSubmit(data, "ACTIVE"), onInvalid)}
+      <form ref={formRef} onSubmit={handleSubmit((data) => onSubmit(data, "ACTIVE"), onInvalid)}
         noValidate
       >
         {/* Tabs */}
@@ -386,6 +372,7 @@ export default function NewProductPage() {
                   <label className="text-sm font-medium">Nome *</label>
                   <Input
                     {...register("name")}
+                    aria-invalid={fieldError("name") ? true : undefined}
                     placeholder="Nome do produto"
                     maxLength={255}
                   />
@@ -398,6 +385,7 @@ export default function NewProductPage() {
                   <div className="flex gap-2">
                     <Input
                       {...register("sku")}
+                      aria-invalid={fieldError("sku") ? true : undefined}
                       placeholder="SKU do produto"
                       className="flex-1"
                       maxLength={50}
@@ -423,11 +411,13 @@ export default function NewProductPage() {
                 <label className="text-sm font-medium">Descrição</label>
                 <textarea
                   {...register("description")}
+                  aria-invalid={fieldError("description") ? true : undefined}
                   rows={4}
                   maxLength={2000}
                   placeholder="Descrição detalhada do produto..."
-                  className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive"
                 />
+                {errorText("description")}
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -455,6 +445,7 @@ export default function NewProductPage() {
                     min={0}
                     step={1}
                     {...register("defaultMinStock", { valueAsNumber: true })}
+                    aria-invalid={fieldError("defaultMinStock") ? true : undefined}
                     placeholder="0"
                   />
                   <p className="text-xs text-muted-foreground">
@@ -493,6 +484,7 @@ export default function NewProductPage() {
                       type="number"
                       step="0.01"
                       {...register("markup", { valueAsNumber: true })}
+                      aria-invalid={fieldError("markup") ? true : undefined}
                       placeholder="0,00"
                       className="flex-1"
                     />
@@ -505,6 +497,7 @@ export default function NewProductPage() {
                       Calcular
                     </Button>
                   </div>
+                  {errorText("markup")}
                 </div>
                 <MoneyInput
                   name="salePrice"
@@ -518,6 +511,7 @@ export default function NewProductPage() {
                   name="promoPrice"
                   control={control}
                   label="Preço Promocional"
+                  error={fieldError("promoPrice")}
                 />
               </div>
 
@@ -596,6 +590,7 @@ export default function NewProductPage() {
                   <label className="text-sm font-medium">NCM</label>
                   <Input
                     {...register("ncm")}
+                    aria-invalid={fieldError("ncm") ? true : undefined}
                     placeholder="Ex: 8471.30.19"
                     maxLength={10}
                   />
@@ -605,6 +600,7 @@ export default function NewProductPage() {
                   <label className="text-sm font-medium">CEST</label>
                   <Input
                     {...register("cest")}
+                    aria-invalid={fieldError("cest") ? true : undefined}
                     placeholder="Ex: 21.063.00"
                     maxLength={9}
                   />
@@ -616,6 +612,7 @@ export default function NewProductPage() {
                     <Input
                       id="produto-ean"
                       {...register("ean")}
+                      aria-invalid={fieldError("ean") ? true : undefined}
                       placeholder="Código de barras"
                       maxLength={18}
                     />
@@ -628,6 +625,7 @@ export default function NewProductPage() {
                   <label className="text-sm font-medium">CFOP</label>
                   <Input
                     {...register("cfop")}
+                    aria-invalid={fieldError("cfop") ? true : undefined}
                     placeholder="Ex: 5102"
                     maxLength={4}
                     list="cfop-sugestoes"
@@ -661,8 +659,10 @@ export default function NewProductPage() {
                     type="number"
                     step="0.001"
                     {...register("weight", { valueAsNumber: true })}
+                    aria-invalid={fieldError("weight") ? true : undefined}
                     placeholder="0,000"
                   />
+                  {errorText("weight")}
                 </div>
                 <div className="space-y-1">
                   <label className="text-sm font-medium">Altura (cm)</label>
@@ -670,8 +670,10 @@ export default function NewProductPage() {
                     type="number"
                     step="0.1"
                     {...register("height", { valueAsNumber: true })}
+                    aria-invalid={fieldError("height") ? true : undefined}
                     placeholder="0,0"
                   />
+                  {errorText("height")}
                 </div>
                 <div className="space-y-1">
                   <label className="text-sm font-medium">Largura (cm)</label>
@@ -679,8 +681,10 @@ export default function NewProductPage() {
                     type="number"
                     step="0.1"
                     {...register("width", { valueAsNumber: true })}
+                    aria-invalid={fieldError("width") ? true : undefined}
                     placeholder="0,0"
                   />
+                  {errorText("width")}
                 </div>
                 <div className="space-y-1">
                   <label className="text-sm font-medium">
@@ -690,8 +694,10 @@ export default function NewProductPage() {
                     type="number"
                     step="0.1"
                     {...register("length", { valueAsNumber: true })}
+                    aria-invalid={fieldError("length") ? true : undefined}
                     placeholder="0,0"
                   />
+                  {errorText("length")}
                 </div>
               </div>
             </CardContent>

@@ -5,6 +5,7 @@ import {
   firstTabWithError,
   totalErrorCount,
   invalidSubmitMessage,
+  invalidFieldsMessage,
 } from './form-tabs';
 
 /**
@@ -80,5 +81,43 @@ describe('invalidSubmitMessage', () => {
 
   it('never says "0 campos"', () => {
     expect(invalidSubmitMessage(0)).toMatch(/Existe um campo/);
+  });
+});
+
+/**
+ * Produção: "Existe um campo obrigatório não preenchido ou inválido." na
+ * edição de produto, sem dizer qual. O toast tem que nomear o campo — o
+ * contador sozinho não leva o usuário a lugar nenhum.
+ */
+describe('invalidFieldsMessage', () => {
+  const LABELS = { markup: 'Markup %', ncm: 'NCM', weight: 'Peso (kg)' };
+
+  it('names the single field with a problem', () => {
+    expect(invalidFieldsMessage({ markup: {} }, LABELS)).toBe(
+      'Corrija o campo destacado: Markup %.',
+    );
+  });
+
+  it('lists every field, in the order of the labels map', () => {
+    expect(invalidFieldsMessage({ weight: {}, markup: {} }, LABELS)).toBe(
+      'Corrija os campos destacados: Markup % e Peso (kg).',
+    );
+    expect(invalidFieldsMessage({ weight: {}, ncm: {}, markup: {} }, LABELS)).toBe(
+      'Corrija os campos destacados: Markup %, NCM e Peso (kg).',
+    );
+  });
+
+  it('counts the fields it cannot name instead of hiding them', () => {
+    expect(invalidFieldsMessage({ markup: {}, foo: {} }, LABELS)).toBe(
+      'Corrija os campos destacados: Markup % e mais 1 campo.',
+    );
+    expect(invalidFieldsMessage({ markup: {}, foo: {}, bar: {} }, LABELS)).toBe(
+      'Corrija os campos destacados: Markup % e mais 2 campos.',
+    );
+  });
+
+  it('falls back to the count when no field has a label', () => {
+    expect(invalidFieldsMessage({ foo: {} }, LABELS)).toBe(invalidSubmitMessage(1));
+    expect(invalidFieldsMessage({ foo: {}, bar: {} })).toBe(invalidSubmitMessage(2));
   });
 });
