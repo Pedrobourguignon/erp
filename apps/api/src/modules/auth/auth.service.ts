@@ -15,6 +15,7 @@ import { randomBytes } from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { RedisService } from '../../database/redis/redis.service';
+import type { JwtExpiresIn } from './jwt-expires-in';
 import { JwtPayload } from './strategies/jwt.strategy';
 
 export interface TokenPair {
@@ -205,14 +206,14 @@ export class AuthService {
 
     const accessToken = this.jwtService.sign(payload, {
       secret: this.configService.get<string>('jwt.secret'),
-      expiresIn: this.configService.get<string>('jwt.accessExpiresIn', '15m'),
+      expiresIn: this.configService.get<JwtExpiresIn>('jwt.accessExpiresIn', '15m'),
     });
 
     const refreshToken = this.jwtService.sign(
       { sub: user.id, type: 'refresh' },
       {
         secret: this.configService.get<string>('jwt.refreshSecret'),
-        expiresIn: this.configService.get<string>('jwt.refreshExpiresIn', '7d'),
+        expiresIn: this.configService.get<JwtExpiresIn>('jwt.refreshExpiresIn', '7d'),
       },
     );
 

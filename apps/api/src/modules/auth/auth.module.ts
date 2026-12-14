@@ -5,6 +5,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuditModule } from '../audit/audit.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import type { JwtExpiresIn } from './jwt-expires-in';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
 @Module({
@@ -17,7 +18,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
       useFactory: (configService: ConfigService) => ({
         secret: configService.get<string>('jwt.secret', 'change-me-in-production'),
         signOptions: {
-          expiresIn: configService.get<string>('jwt.accessExpiresIn', '15m'),
+          expiresIn: configService.get<JwtExpiresIn>('jwt.accessExpiresIn', '15m'),
         },
       }),
     }),
