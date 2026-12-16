@@ -33,6 +33,7 @@ function ElementView({ el, variables }: { el: LabelElement; variables: LabelVari
   if (el.type === "text") {
     const text = interpolateLabelText(el.content, variables);
     if (isEmptyLabelText(el.content, variables)) {return null;}
+    // Height comes from the clamped lines: a fixed one would show part of the line after the "…".
     return (
       <div
         data-element-id={el.id}
@@ -43,7 +44,7 @@ function ElementView({ el, variables }: { el: LabelElement; variables: LabelVari
           el.italic && "italic",
           el.strike && "line-through",
         )}
-        style={{ ...box(el), fontSize: `${el.fontSize}pt`, display: "-webkit-box", lineHeight: LABEL_LINE_HEIGHT, WebkitLineClamp: labelTextLines(el.h, el.fontSize), WebkitBoxOrient: "vertical" }}
+        style={{ ...box(el), height: "auto", maxHeight: `${el.h}mm`, fontSize: `${el.fontSize}pt`, display: "-webkit-box", lineHeight: LABEL_LINE_HEIGHT, WebkitLineClamp: labelTextLines(el.h, el.fontSize), WebkitBoxOrient: "vertical" }}
       >
         {text}
       </div>
@@ -64,7 +65,8 @@ function ElementView({ el, variables }: { el: LabelElement; variables: LabelVari
     return <img data-element-id={el.id} src={src} alt={`QR code ${text}`} className="absolute object-contain" style={box(el)} />;
   }
   if (el.type === "line") {
-    return <div data-element-id={el.id} className="absolute bg-black" style={box(el)} />;
+    // O navegador descarta cor de fundo no papel por padrão; sem o `exact` a linha some.
+    return <div data-element-id={el.id} className="absolute bg-black [-webkit-print-color-adjust:exact] [print-color-adjust:exact]" style={box(el)} />;
   }
   return (
     <div

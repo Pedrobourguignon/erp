@@ -49,6 +49,20 @@ describe('LabelView', () => {
     expect(screen.getByText('Camiseta Básica').style.webkitLineClamp).toBe('1');
   });
 
+  it('a height that is not a whole number of lines does not show a piece of the line after the "…"', () => {
+    const name: LabelElement = { id: 'n', type: 'text', x: 1, y: 1, w: 30, h: 9, content: '{{nome}}', fontSize: 8, bold: false, align: 'left' };
+    render(<LabelView widthMm={40} heightMm={25} elements={[name]} variables={variables} />);
+    // Cabem 2,8 linhas: com altura fixa, a 3ª apareceria cortada debaixo das reticências.
+    const { height, maxHeight, webkitLineClamp } = screen.getByText('Camiseta Básica').style;
+    expect({ height, maxHeight, webkitLineClamp }).toEqual({ height: 'auto', maxHeight: '9mm', webkitLineClamp: '2' });
+  });
+
+  it('a line prints even with the browser background graphics off', () => {
+    const line: LabelElement = { id: 'l', type: 'line', x: 1, y: 1, w: 30, h: 0.3 };
+    const { container } = render(<LabelView widthMm={40} heightMm={25} elements={[line]} variables={variables} />);
+    expect(container.querySelector('[data-element-id="l"]')).toHaveClass('[print-color-adjust:exact]');
+  });
+
   it('is sized in millimetres', () => {
     const { container } = render(<LabelView widthMm={40} heightMm={25} elements={[]} variables={variables} />);
     expect((container.firstChild as HTMLElement).style.width).toBe('40mm');
