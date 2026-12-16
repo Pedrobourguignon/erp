@@ -36,7 +36,12 @@ pelo **estoque**.
    nada para texto fora do ASCII. Imprime pelo driver da impressora — qualquer marca, sem instalar
    nada.
 4. **Calibração fica no computador**, não no modelo: o deslocamento X/Y (cada impressora puxa o
-   papel um pouco diferente) é guardado no navegador, por modelo.
+   papel um pouco diferente) é guardado no navegador, por modelo. No rolo, **"Calibrar
+   impressora"** imprime uma régua contada da borda do papel (sem o ajuste atual) e pergunta que
+   número caiu nas bordas das etiquetas; a conta é do sistema (`lib/label-calibration.ts`).
+   O espaço entre colunas errado é defeito do **modelo**, não do computador: a tela oferece
+   corrigi-lo (`labels:manage`), compensando na margem para manter a largura do papel que já
+   está no driver.
 5. Permissões: `labels:read`, `labels:print` (vendedor tem) e `labels:manage` (gerente,
    estoquista). Pôr na fila, trazer da fila e as origens abaixo pedem `labels:print`.
 6. **Origens do lote além da escolha à mão** (`POST /labels/suggestions`), todas "desde um dia"
