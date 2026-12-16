@@ -12,7 +12,7 @@ import { ZplDownload } from './zpl-download';
 const template: PrintableTemplate = {
   id: 'rolo', name: 'Gôndola', media: 'ROLL', labelWidthMm: 40, labelHeightMm: 25, columns: 1, rows: 1, pageWidthMm: 43,
   pageHeightMm: 25, marginTopMm: 0, marginLeftMm: 1.5, gapXMm: 2, gapYMm: 0,
-  elements: [{ id: 't', type: 'text', x: 1, y: 1, w: 30, h: 6, content: '{{nome}}', fontSize: 10, bold: false, align: 'left', maxLines: 1 }],
+  elements: [{ id: 't', type: 'text', x: 1, y: 1, w: 30, h: 6, content: '{{nome}}', fontSize: 10, bold: false, align: 'left' }],
 };
 const group: PlanGroup<PrintableTemplate, LabelVariables> = {
   template, labels: 1, sheets: 1, pages: [[{ slot: { x: 1.5, y: 0 }, data: SAMPLE_LABEL_VARIABLES }]],

@@ -8,7 +8,7 @@ import {
 import type { PrintableTemplate } from "@/components/labels/label-pages";
 
 import type { PlanGroup } from "./label-print-plan";
-import { isEmptyLabelText } from "./label-text";
+import { isEmptyLabelText, labelTextLines } from "./label-text";
 
 /**
  * ZPL for thermal roll printers (Zebra, and Elgin/Argox in ZPL emulation): the
@@ -66,7 +66,7 @@ function textZpl(el: Extract<LabelElement, { type: "text" }>, x: number, y: numb
   const font = mmToDots(el.fontSize * MM_PER_POINT, dpi);
   const w = mmToDots(el.w, dpi);
   const body = escapeField(text).replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\&");
-  let out = `^FO${x},${y}^A0N,${font},${font}^FB${w},${el.maxLines},0,${FB_ALIGN[el.align]},0^FH_^FD${body}^FS\n`;
+  let out = `^FO${x},${y}^A0N,${font},${font}^FB${w},${labelTextLines(el.h, el.fontSize)},0,${FB_ALIGN[el.align]},0^FH_^FD${body}^FS\n`;
   if (el.strike) {
     const firstLine = text.split(/\r?\n/)[0];
     const width = Math.min(w, Math.round(firstLine.length * font * GLYPH_WIDTH_RATIO));

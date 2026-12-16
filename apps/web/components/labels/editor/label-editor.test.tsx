@@ -23,7 +23,7 @@ import { LabelEditor } from './label-editor';
 const template: LabelTemplate = {
   id: 'lt-1', name: 'Gôndola', media: 'ROLL', pageWidthMm: 43, pageHeightMm: 25, labelWidthMm: 40, labelHeightMm: 25,
   columns: 1, rows: 1, marginTopMm: 0, marginLeftMm: 1.5, gapXMm: 0, gapYMm: 0, installments: 3, minInstallmentCents: 0, isDefault: true,
-  elements: [{ id: 'n', type: 'text', x: 1, y: 1, w: 30, h: 5, content: '{{nome}}', fontSize: 8, bold: false, align: 'left', maxLines: 1 }],
+  elements: [{ id: 'n', type: 'text', x: 1, y: 1, w: 30, h: 5, content: '{{nome}}', fontSize: 8, bold: false, align: 'left' }],
   categories: [], brands: [], updatedAt: '2026-12-05T12:00:00.000Z',
 };
 

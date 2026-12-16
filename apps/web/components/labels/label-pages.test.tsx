@@ -13,7 +13,7 @@ vi.mock('@/lib/print-window', () => ({ printWindow: (w: Window) => printWindow(w
 const template: PrintableTemplate = {
   id: 'lt-1', name: 'Térmica', media: 'ROLL', pageWidthMm: 85, pageHeightMm: 25, labelWidthMm: 40, labelHeightMm: 25,
   columns: 2, rows: 1, marginTopMm: 0, marginLeftMm: 1.5, gapXMm: 2, gapYMm: 0,
-  elements: [{ id: 'n', type: 'text', x: 1, y: 1, w: 30, h: 5, content: '{{nome}}', fontSize: 8, bold: false, align: 'left', maxLines: 1 }],
+  elements: [{ id: 'n', type: 'text', x: 1, y: 1, w: 30, h: 5, content: '{{nome}}', fontSize: 8, bold: false, align: 'left' }],
 };
 const data = buildLabelVariables(
   { name: 'Brinco', sku: 'BR-1', ean: null, salePrice: 10, promoPrice: null, categoryName: null, brandName: null, variantName: null },

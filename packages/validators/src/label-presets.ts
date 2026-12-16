@@ -72,8 +72,8 @@ export function starterLabelElements(widthMm: number, heightMm: number): LabelEl
   const priceSize = Math.max(7, Math.min(28, Math.round(unit * 3.6)));
   const r = (v: number) => Math.round(v * 10) / 10;
   return [
-    { id: 'nome', type: 'text', x: pad, y: pad, w: inner, h: r(unit * 2.5), content: '{{nome}}', fontSize: nameSize, bold: false, align: 'left', maxLines: 2 },
-    { id: 'preco', type: 'text', x: pad, y: r(pad + unit * 2.6), w: inner, h: r(unit * 3), content: '{{preco}}', fontSize: priceSize, bold: true, align: 'left', maxLines: 1 },
+    { id: 'nome', type: 'text', x: pad, y: pad, w: inner, h: r(unit * 2.5), content: '{{nome}}', fontSize: nameSize, bold: false, align: 'left' },
+    { id: 'preco', type: 'text', x: pad, y: r(pad + unit * 2.6), w: inner, h: r(unit * 3), content: '{{preco}}', fontSize: priceSize, bold: true, align: 'left' },
     { id: 'barras', type: 'barcode', x: pad, y: r(pad + unit * 5.8), w: inner, h: r(unit * 4.1), source: 'ean', showText: true },
   ];
 }

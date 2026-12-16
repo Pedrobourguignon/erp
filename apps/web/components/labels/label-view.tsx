@@ -6,7 +6,7 @@ import {
 import React, { memo } from "react";
 
 import { barcodeImage, qrCodeImage } from "@/lib/label-barcode";
-import { isEmptyLabelText } from "@/lib/label-text";
+import { isEmptyLabelText, LABEL_LINE_HEIGHT, labelTextLines } from "@/lib/label-text";
 import { cn } from "@/lib/utils";
 
 /*
@@ -37,13 +37,13 @@ function ElementView({ el, variables }: { el: LabelElement; variables: LabelVari
       <div
         data-element-id={el.id}
         className={cn(
-          "absolute overflow-hidden whitespace-pre-wrap break-words leading-[1.15] text-black",
+          "absolute overflow-hidden whitespace-pre-wrap break-words text-black",
           ALIGN[el.align],
           el.bold && "font-bold",
           el.italic && "italic",
           el.strike && "line-through",
         )}
-        style={{ ...box(el), fontSize: `${el.fontSize}pt`, display: "-webkit-box", WebkitLineClamp: el.maxLines, WebkitBoxOrient: "vertical" }}
+        style={{ ...box(el), fontSize: `${el.fontSize}pt`, display: "-webkit-box", lineHeight: LABEL_LINE_HEIGHT, WebkitLineClamp: labelTextLines(el.h, el.fontSize), WebkitBoxOrient: "vertical" }}
       >
         {text}
       </div>

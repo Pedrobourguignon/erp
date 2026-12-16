@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 import { ElementProperties } from './element-properties';
 
-const text: LabelElement = { id: 'a', type: 'text', x: 2, y: 2, w: 20, h: 5, content: 'Por {{preco}}', fontSize: 8, bold: false, align: 'left', maxLines: 1 };
+const text: LabelElement = { id: 'a', type: 'text', x: 2, y: 2, w: 20, h: 5, content: 'Por {{preco}}', fontSize: 8, bold: false, align: 'left' };
 
 describe('ElementProperties', () => {
   it('edits the text of the element', () => {

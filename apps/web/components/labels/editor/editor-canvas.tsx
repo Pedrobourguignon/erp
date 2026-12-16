@@ -28,6 +28,8 @@ const ELEMENT_NAMES = { text: "Texto", barcode: "Código de barras", qrcode: "QR
  * The label at `zoom`, with a transparent handle over each element: drag to
  * move, drag the corner to resize. Positions snap to 0,5 mm; hold Alt for free
  * movement. Arrow keys, Delete and Ctrl+Z live in the page (shortcuts).
+ * The paper is white in both themes, so outline and handle use a fixed blue:
+ * `primary` is almost white in the dark theme and would vanish on it.
  */
 export function EditorCanvas({ draft, selectedId, variables, zoom, dispatch }: EditorCanvasProps) {
   const gesture = useRef<Gesture | null>(null);
@@ -91,7 +93,7 @@ export function EditorCanvas({ draft, selectedId, variables, zoom, dispatch }: E
             onFocus={() => dispatch({ type: "select", id: el.id })}
             className={cn(
               "absolute cursor-move touch-none outline-none",
-              selected ? "ring-2 ring-primary" : "hover:ring-1 hover:ring-primary/50 focus-visible:ring-2 focus-visible:ring-primary",
+              selected ? "ring-2 ring-blue-600" : "hover:ring-1 hover:ring-blue-600/60 focus-visible:ring-2 focus-visible:ring-blue-600",
             )}
             style={{ left: el.x * pxPerMm, top: el.y * pxPerMm, width: el.w * pxPerMm, height: Math.max(el.h * pxPerMm, 4) }}
           >
@@ -100,7 +102,7 @@ export function EditorCanvas({ draft, selectedId, variables, zoom, dispatch }: E
                 onPointerDown={(e) => start(e, "resize", el.id)}
                 onPointerMove={move}
                 onPointerUp={end}
-                className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-se-resize rounded-sm border border-white bg-primary shadow"
+                className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-se-resize rounded-sm border border-white bg-blue-600 shadow"
               /> : null}
           </div>
         );
