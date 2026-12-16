@@ -19,9 +19,18 @@ describe('ElementProperties', () => {
     const dispatch = vi.fn();
     render(<ElementProperties element={text} dispatch={dispatch} />);
     await userEvent.click(screen.getByRole('button', { name: 'Negrito' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Centralizar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Centralizar texto' }));
     expect(dispatch).toHaveBeenCalledWith({ type: 'update', id: 'a', patch: { bold: true } });
     expect(dispatch).toHaveBeenCalledWith({ type: 'update', id: 'a', patch: { align: 'center' } });
+  });
+
+  it('centers any element on the label, on each axis', async () => {
+    const dispatch = vi.fn();
+    render(<ElementProperties element={{ id: 'q', type: 'qrcode', x: 1, y: 1, w: 10, h: 10, content: '{{sku}}' }} dispatch={dispatch} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Centralizar na horizontal' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Centralizar na vertical' }));
+    expect(dispatch).toHaveBeenNthCalledWith(1, { type: 'center', id: 'q', axis: 'horizontal' });
+    expect(dispatch).toHaveBeenNthCalledWith(2, { type: 'center', id: 'q', axis: 'vertical' });
   });
 
   it('moves the element by typing millimetres, accepting a comma', () => {
