@@ -34,7 +34,7 @@ function pimaco65(overrides: Partial<LabelTemplateInput> = {}): LabelTemplateInp
     gapXMm: 2.5,
     gapYMm: 0,
     elements: [
-      { id: 'a', type: 'text', x: 1, y: 1, w: 36, h: 6, content: '{{nome}}', fontSize: 7, bold: true, align: 'left', maxLines: 2 },
+      { id: 'a', type: 'text', x: 1, y: 1, w: 36, h: 6, content: '{{nome}}', fontSize: 7, bold: true, align: 'left' },
       { id: 'b', type: 'barcode', x: 1, y: 8, w: 36, h: 12, source: 'ean', showText: true },
     ],
     ...overrides,

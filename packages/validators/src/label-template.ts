@@ -44,7 +44,6 @@ export const labelElementSchema = z.discriminatedUnion('type', [
     italic: z.boolean().optional(),
     strike: z.boolean().optional(),
     align: z.enum(['left', 'center', 'right']).default('left'),
-    maxLines: z.number().int().min(1).max(10).default(1),
   }),
   z.object({ ...box, type: z.literal('barcode'), source: z.enum(['ean', 'sku']), showText: z.boolean().default(true) }),
   z.object({ ...box, type: z.literal('qrcode'), content }),

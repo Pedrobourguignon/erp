@@ -16,7 +16,7 @@ function draft(elements: LabelElement[] = []): EditorDraft {
 }
 
 const text: LabelElement = {
-  id: 't1', type: 'text', x: 2, y: 2, w: 20, h: 5, content: '{{nome}}', fontSize: 8, bold: false, align: 'left', maxLines: 1,
+  id: 't1', type: 'text', x: 2, y: 2, w: 20, h: 5, content: '{{nome}}', fontSize: 8, bold: false, align: 'left',
 };
 
 describe('editorReducer', () => {

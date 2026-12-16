@@ -45,7 +45,7 @@ function newElement(type: LabelElementType, w: number, h: number): LabelElement 
   const inner = round1(Math.max(MIN_SIZE_MM, w - 2));
   switch (type) {
     case "text":
-      return { ...base, type, w: inner, h: round1(Math.min(6, h - 2)), content: "{{nome}}", fontSize: 8, bold: false, align: "left", maxLines: 1 };
+      return { ...base, type, w: inner, h: round1(Math.min(6, h - 2)), content: "{{nome}}", fontSize: 8, bold: false, align: "left" };
     case "barcode":
       return { ...base, type, w: inner, h: round1(Math.max(MIN_SIZE_MM, Math.min(12, h - 2))), source: "ean", showText: true };
     case "qrcode": {

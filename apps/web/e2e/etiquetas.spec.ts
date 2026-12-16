@@ -214,8 +214,8 @@ test.describe("Etiquetas de produto", () => {
       installments: 3,
       minInstallmentCents: 1000,
       elements: [
-        { id: "n", type: "text", x: 1, y: 1, w: 37, h: 5, content: "{{nome}}", fontSize: 7, bold: false, align: "left", maxLines: 1 },
-        { id: "p", type: "text", x: 1, y: 8, w: 37, h: 5, content: "ou {{parcelado}}", fontSize: 8, bold: false, align: "left", maxLines: 1 },
+        { id: "n", type: "text", x: 1, y: 1, w: 37, h: 5, content: "{{nome}}", fontSize: 7, bold: false, align: "left" },
+        { id: "p", type: "text", x: 1, y: 8, w: 37, h: 5, content: "ou {{parcelado}}", fontSize: 8, bold: false, align: "left" },
       ],
     });
 

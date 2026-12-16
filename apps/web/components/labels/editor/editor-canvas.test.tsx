@@ -19,7 +19,7 @@ if (!('PointerEvent' in window)) {
   Object.assign(window, { PointerEvent: PointerEventPolyfill });
 }
 
-const el: LabelElement = { id: 'a', type: 'text', x: 2, y: 2, w: 20, h: 5, content: '{{nome}}', fontSize: 8, bold: false, align: 'left', maxLines: 1 };
+const el: LabelElement = { id: 'a', type: 'text', x: 2, y: 2, w: 20, h: 5, content: '{{nome}}', fontSize: 8, bold: false, align: 'left' };
 const draft: EditorDraft = {
   name: 'T', media: 'ROLL', pageWidthMm: 43, pageHeightMm: 25, labelWidthMm: 40, labelHeightMm: 25,
   columns: 1, rows: 1, marginTopMm: 0, marginLeftMm: 1.5, gapXMm: 0, gapYMm: 0, elements: [el], installments: 3, minInstallmentCents: 0,

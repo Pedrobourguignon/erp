@@ -39,7 +39,6 @@ function TextProperties({ element: el, set }: { element: Extract<LabelElement, {
       <ContentField id={`conteudo-${el.id}`} value={el.content} onChange={(content) => set({ content })} />
       <div className="grid grid-cols-2 gap-2">
         <MmField id={`fonte-${el.id}`} label="Tamanho da fonte" value={el.fontSize} step={1} min={4} max={96} suffix="pt" onChange={(fontSize) => set({ fontSize })} />
-        <MmField id={`linhas-${el.id}`} label="Máximo de linhas" value={el.maxLines} step={1} min={1} max={10} suffix="" onChange={(maxLines) => set({ maxLines: Math.round(maxLines) })} />
       </div>
       <div className="flex flex-wrap gap-1">
         <Toggle active={el.bold} label="Negrito" onClick={() => set({ bold: !el.bold })}><Bold className="h-4 w-4" /></Toggle>

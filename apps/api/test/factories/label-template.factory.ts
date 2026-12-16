@@ -47,7 +47,7 @@ export function buildLabelTemplate(overrides: Partial<FactoryLabelTemplate> = {}
     gapXMm: 2.5,
     gapYMm: 0,
     elements: [
-      { id: 'nome', type: 'text', x: 1, y: 1, w: 36, h: 6, content: '{{nome}}', fontSize: 7, bold: false, align: 'left', maxLines: 2 },
+      { id: 'nome', type: 'text', x: 1, y: 1, w: 36, h: 6, content: '{{nome}}', fontSize: 7, bold: false, align: 'left' },
     ],
     installments: 3,
     minInstallmentCents: 0,
