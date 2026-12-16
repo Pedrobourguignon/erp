@@ -56,6 +56,15 @@ describe('EditorCanvas', () => {
     expect(dispatch).toHaveBeenCalledWith({ type: 'resize', id: 'a', w: 24, h: 5, record: false });
   });
 
+  it('the selection and the resize handle do not use theme colours: the paper is white in the dark theme too', () => {
+    setup('a');
+    const element = screen.getByRole('button', { name: 'Texto: {{nome}}' });
+    const corner = element.querySelector('span') as HTMLElement;
+    expect(element).toHaveClass('ring-blue-600');
+    expect(corner).toHaveClass('bg-blue-600');
+    expect(`${element.className} ${corner.className}`).not.toMatch(/primary/);
+  });
+
   it('clicking the empty label clears the selection', () => {
     const dispatch = setup('a');
     fireEvent.pointerDown(screen.getByTestId('label-canvas'));
