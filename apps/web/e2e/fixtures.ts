@@ -43,7 +43,7 @@ export function api(request: APIRequestContext, token: string) {
   };
 
   const call = async (
-    method: "get" | "post" | "patch" | "delete",
+    method: "get" | "post" | "put" | "patch" | "delete",
     path: string,
     data?: unknown
   ) => {
@@ -63,6 +63,7 @@ export function api(request: APIRequestContext, token: string) {
   return {
     get: (path: string) => call("get", path),
     post: (path: string, data?: unknown) => call("post", path, data),
+    put: (path: string, data?: unknown) => call("put", path, data),
     patch: (path: string, data?: unknown) => call("patch", path, data),
     delete: (path: string) => call("delete", path),
   };

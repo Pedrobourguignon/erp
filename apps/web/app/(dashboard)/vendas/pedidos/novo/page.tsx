@@ -32,6 +32,7 @@ import {
   SearchableSelectBase,
   type SelectOption,
 } from "@/components/forms/searchable-select";
+import { CashbackRedeemField } from "@/components/sales/cashback-redeem-field";
 import { ScanNoticeBar } from "@/components/sales/scan-notice";
 import { VariantPickerDialog } from "@/components/sales/variant-picker-dialog";
 import { Button } from "@/components/ui/button";
@@ -44,7 +45,9 @@ import { useCartScanner } from "@/hooks/use-cart-scanner";
 import { useCashRegisterSessions } from "@/hooks/use-cash-registers";
 import { useInvalidSubmit } from "@/hooks/use-invalid-submit";
 import { useCreateOrder } from "@/hooks/use-orders";
+import { useSubmitOnce } from "@/hooks/use-submit-once";
 import api, { getApiErrorMessage } from "@/lib/api";
+import { cashbackIssue, totalAfterCashback } from "@/lib/cashback";
 import { placeInCart, splitVariantName } from "@/lib/counter-cart";
 import { scheduleScrollToFirstError } from "@/lib/form-errors";
 import { settlePayments } from "@/lib/payment-settlement";
@@ -167,6 +170,7 @@ function newOrderTotals(data: {
 function newOrderSettlement(data: {
   items: { quantity: unknown; unitPrice: unknown; discount?: unknown }[];
   shippingCost?: unknown;
+  cashback?: unknown;
   payments: { amount: unknown; methodType?: string }[];
 }) {
   return settlePayments(
@@ -174,7 +178,7 @@ function newOrderSettlement(data: {
       amount: coerceNumber(p.amount) as number,
       isCash: p.methodType === "CASH",
     })),
-    newOrderTotals(data).total
+    totalAfterCashback(newOrderTotals(data).total, data.cashback)
   );
 }
 
@@ -187,7 +191,13 @@ const newOrderSchema = z
       .min(1, "Adicione pelo menos uma forma de pagamento"),
     shippingMethod: z.string().max(100).optional(),
     shippingCost: z.preprocess(coerceNumber, z.number().min(0).default(0)),
+    cashback: z.preprocess(coerceNumber, z.number().min(0).default(0)),
+    cashbackLimit: z.number().default(0),
     notes: z.string().max(2000).optional(),
+  })
+  .superRefine((data, ctx) => {
+    const message = cashbackIssue(data.cashback, data.cashbackLimit);
+    if (message) {ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cashback"], message });}
   })
   .refine((data) => newOrderSettlement(data).isSettled, {
     message:
@@ -275,6 +285,8 @@ export default function NewOrderPage() {
       payments: [],
       shippingMethod: "",
       shippingCost: 0,
+      cashback: 0,
+      cashbackLimit: 0,
       notes: "",
     },
   });
@@ -298,7 +310,7 @@ export default function NewOrderPage() {
       discount: Number(item.discount) || 0,
     });
 
-  const { subtotal, total } = calculateOrderTotals({
+  const { subtotal, total: orderTotal } = calculateOrderTotals({
     items: items.map((item) => ({
       quantity: Number(item.quantity) || 0,
       unitPrice: Number(item.unitPrice) || 0,
@@ -306,6 +318,8 @@ export default function NewOrderPage() {
     })),
     shippingCost: Number(shippingCost) || 0,
   });
+  const cashbackUsed = Number(watch("cashback")) || 0;
+  const total = totalAfterCashback(orderTotal, cashbackUsed);
 
   // ─── Customer loader ──────────────────────────────────────────────
 
@@ -423,10 +437,10 @@ export default function NewOrderPage() {
 
   // ─── Submit ───────────────────────────────────────────────────────
 
-  const onSubmit = async (data: NewOrderFormValues) => {
+  const onSubmit = useSubmitOnce(async (data: NewOrderFormValues) => {
     if (!hasOpenCashRegister) {
       addToast("Abra o caixa para registrar a venda por pedido.", "error");
-      return;
+      return false;
     }
     // VD-21: the availableStock in the cart is a snapshot from the product
     // search. Confirm it against the server before creating the order.
@@ -449,7 +463,7 @@ export default function NewOrderPage() {
         `Estoque insuficiente de ${first.productName}: ${first.available} un. disponíveis para ${first.quantity} solicitadas.`,
         "error"
       );
-      return;
+      return false;
     }
 
     const settlement = newOrderSettlement(data);
@@ -474,6 +488,7 @@ export default function NewOrderPage() {
         })),
         shippingMethod: data.shippingMethod || undefined,
         shippingCost: data.shippingCost,
+        cashback: Number(data.cashback) || undefined,
         notes: data.notes || undefined,
       });
       addToast(
@@ -483,13 +498,15 @@ export default function NewOrderPage() {
         "success"
       );
       router.push(`/vendas/pedidos/${result.data.id}`);
+      return true;
     } catch (err) {
       addToast(
         getApiErrorMessage(err) ?? "Erro ao criar pedido. Tente novamente.",
         "error"
       );
+      return false;
     }
-  };
+  });
 
   return (
     <div className="space-y-6">
@@ -508,7 +525,7 @@ export default function NewOrderPage() {
         </div>
       </div>
 
-      <form ref={formRef} onSubmit={handleSubmit((data) => onSubmit(data), onInvalid)}
+      <form ref={formRef} onSubmit={handleSubmit(onSubmit, onInvalid)}
         noValidate
       >
         <div className="grid gap-6 lg:grid-cols-3">
@@ -805,6 +822,12 @@ export default function NewOrderPage() {
               </CardContent>
             </Card>
 
+            <CashbackRedeemField
+              control={control as never}
+              customerId={watch("customerId")}
+              productsTotal={subtotal}
+            />
+
             {/* Payment */}
             <Card>
               <CardHeader>
@@ -815,6 +838,7 @@ export default function NewOrderPage() {
                   control={control as never}
                   setValue={setValue as never}
                   totalAmount={total}
+                  cashback={cashbackUsed}
                   errors={errors.payments as never}
                   onMissingAccountChange={setHasMissingAccount}
                 />
@@ -877,6 +901,12 @@ export default function NewOrderPage() {
                     <span className="text-muted-foreground">Frete</span>
                     <span>{formatCurrency(shippingCost ?? 0)}</span>
                   </div>
+                  {cashbackUsed > 0 ? (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Cashback usado</span>
+                      <span className="text-red-600">-{formatCurrency(cashbackUsed)}</span>
+                    </div>
+                  ) : null}
                   <div className="border-t pt-2">
                     <div className="flex items-center justify-between font-semibold">
                       <span>Total</span>

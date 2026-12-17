@@ -18,7 +18,7 @@ import {
 function sql(query: string): string {
   return execFileSync(
     "docker",
-    ["exec", "erp-postgres", "psql", "-U", "erp_user", "-d", "erp", "-tA", "-c", query],
+    ["exec", "erp-postgres", "psql", "-U", "erp_user", "-d", process.env.E2E_DATABASE ?? "erp", "-tA", "-c", query],
     { encoding: "utf8" }
   ).trim();
 }

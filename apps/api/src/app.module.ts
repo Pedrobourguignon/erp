@@ -23,6 +23,7 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { CashRegistersModule } from './modules/cash-registers/cash-registers.module';
 import { PaymentMethodsModule } from './modules/payment-methods/payment-methods.module';
+import { CashbackModule } from './modules/cashback/cashback.module';
 import { CardMachinesModule } from './modules/card-machines/card-machines.module';
 import { PaymentConditionsModule } from './modules/payment-conditions/payment-conditions.module';
 import { HealthModule } from './modules/health/health.module';
@@ -101,6 +102,7 @@ import { redisConnection } from './config/runtime-config';
     CashRegistersModule,
     PaymentMethodsModule,
     CardMachinesModule,
+    CashbackModule,
     PaymentConditionsModule,
     HealthModule,
 

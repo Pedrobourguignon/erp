@@ -37,6 +37,7 @@ const sale: SaleReceipt = {
     { method: 'Crédito', amount: 100, installments: 3, installmentValues: [33.33, 33.33, 33.34], tendered: null, change: null },
     { method: 'Dinheiro', amount: 90, installments: 1, installmentValues: [90], tendered: 100, change: 10 },
   ],
+  cashback: null,
 };
 
 const exchange: ExchangeReceipt = {
@@ -53,6 +54,30 @@ const exchange: ExchangeReceipt = {
 const text = () => document.body.textContent ?? '';
 
 describe('ReceiptDocument — sale', () => {
+  it('prints the cashback used and earned, with the days it can be used', () => {
+    render(
+      <ReceiptDocument
+        receipt={{
+          ...sale,
+          cashback: {
+            redeemed: 15, earned: 8.75,
+            availableAt: '2026-11-25T03:00:00.000Z', expiresAt: '2026-12-26T02:59:59.999Z',
+          },
+        }}
+      />,
+    );
+
+    expect(text()).toMatch(/Cashback usado-R\$\s15,00/);
+    expect(text()).toMatch(/Você ganhou de cashbackR\$\s8,75/);
+    expect(text()).toContain('Use de 25/11/2026 até 25/12/2026');
+  });
+
+  it('never mentions cashback on a sale that had none', () => {
+    render(<ReceiptDocument receipt={sale} />);
+
+    expect(text()).not.toMatch(/cashback/i);
+  });
+
   it('says it is not a fiscal document', () => {
     render(<ReceiptDocument receipt={sale} />);
 

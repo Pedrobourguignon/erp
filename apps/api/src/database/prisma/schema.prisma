@@ -327,6 +327,10 @@ model Tenant {
   maxOrders     Int @default(1000) // por mês
   maxWarehouses Int @default(1)
 
+  /// Módulos contratados (@erp/constants TENANT_MODULES). Quem liga é o dono
+  /// do HubScale (npm run tenant:modules); vai para a platform depois.
+  modules String[] @default([])
+
   // Configurações gerais (JSON flexível)
   settings Json @default("{}")
 
@@ -382,6 +386,9 @@ model Tenant {
   cashRegisters           CashRegister[]
   cashRegisterSessions    CashRegisterSession[]
   cashRegisterMovements   CashRegisterMovement[]
+  cashbackSettings        CashbackSettings?
+  cashbackCredits         CashbackCredit[]
+  cashbackMovements       CashbackMovement[]
 
   @@index([document])
   @@index([status])
@@ -915,10 +922,13 @@ model Order {
   marketplaceData    Json? // dados extras do marketplace
 
   // Valores
-  subtotal     Decimal @default(0) @db.Decimal(15, 2)
-  discount     Decimal @default(0) @db.Decimal(15, 2)
-  shippingCost Decimal @default(0) @db.Decimal(15, 2)
-  totalAmount  Decimal @default(0) @db.Decimal(15, 2)
+  subtotal         Decimal @default(0) @db.Decimal(15, 2)
+  discount         Decimal @default(0) @db.Decimal(15, 2)
+  /// Cashback do cliente abatido do total: fica fora de `discount` para o
+  /// relatório não confundir com desconto dado pelo vendedor.
+  cashbackRedeemed Decimal @default(0) @db.Decimal(15, 2)
+  shippingCost     Decimal @default(0) @db.Decimal(15, 2)
+  totalAmount      Decimal @default(0) @db.Decimal(15, 2)
 
   // Frete
   shippingMethod    String?
@@ -2257,4 +2267,99 @@ model InternalBarcodeSequence {
   updatedAt  DateTime @updatedAt
 
   @@map("internal_barcode_sequences")
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// CASHBACK (módulo contratado — ADR 0013)
+// ═══════════════════════════════════════════════════════════════════════
+
+/// Regras do cashback da empresa.
+model CashbackSettings {
+  id       String @id @default(cuid())
+  tenantId String @unique
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  /// Desligado, as vendas param de gerar cashback; o saldo já dado continua valendo.
+  isActive    Boolean   @default(false)
+  /// Só pedidos criados depois disto geram cashback.
+  activatedAt DateTime?
+
+  percentage          Decimal  @db.Decimal(5, 2)
+  /// Prazo de devolução: o crédito só é liberado depois dele.
+  releaseDays         Int
+  /// Dias para usar, contados da liberação.
+  validityDays        Int
+  /// Compra mínima para gerar cashback.
+  minPurchaseAmount   Decimal  @default(0) @db.Decimal(15, 2)
+  /// Quanto o cliente paga, no mínimo, numa venda com resgate.
+  minPayableAmount    Decimal  @db.Decimal(15, 2)
+  /// Teto do resgate, em % da venda. Nulo = sem teto.
+  maxRedeemPercentage Decimal? @db.Decimal(5, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("cashback_settings")
+}
+
+/// O crédito que uma venda gerou. Disponível = `amount - redeemed`, entre
+/// `availableAt` e `expiresAt`. `orderId` e `customerId` são de outros módulos:
+/// ficam só como referência, sem relação.
+model CashbackCredit {
+  id          String @id @default(cuid())
+  tenantId    String
+  tenant      Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerId  String
+  orderId     String
+  orderNumber String
+
+  /// Valor da venda que gerou o crédito (sem frete e sem cashback usado).
+  baseAmount Decimal @db.Decimal(15, 2)
+  percentage Decimal @db.Decimal(5, 2)
+  /// A que o cliente tem direito; cai com devolução e zera com estorno.
+  amount     Decimal @db.Decimal(15, 2)
+  redeemed   Decimal @default(0) @db.Decimal(15, 2)
+
+  availableAt DateTime
+  expiresAt   DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  movements CashbackMovement[]
+
+  @@unique([tenantId, orderId])
+  @@index([tenantId, customerId, expiresAt])
+  @@map("cashback_credits")
+}
+
+enum CashbackMovementType {
+  EARNED
+  REDEEMED
+  /// Cashback usado numa venda desfeita: volta para o crédito de origem.
+  RESTORED
+  /// Crédito retirado por devolução, troca ou estorno da compra que o gerou.
+  REVOKED
+}
+
+/// Extrato: uma linha por crédito tocado.
+model CashbackMovement {
+  id         String         @id @default(cuid())
+  tenantId   String
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerId String
+  creditId   String
+  credit     CashbackCredit @relation(fields: [creditId], references: [id], onDelete: Cascade)
+
+  type        CashbackMovementType
+  amount      Decimal              @db.Decimal(15, 2)
+  /// Pedido que causou o movimento.
+  orderId     String
+  orderNumber String
+  createdById String?
+  createdAt   DateTime             @default(now())
+
+  @@index([tenantId, customerId, createdAt])
+  @@index([tenantId, orderId])
+  @@map("cashback_movements")
 }

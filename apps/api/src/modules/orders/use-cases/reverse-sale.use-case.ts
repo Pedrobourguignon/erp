@@ -7,8 +7,10 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { canTransition } from '@erp/constants';
+import { CashbackService } from '../../cashback/cashback.service';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { subtractMoney, sumMoney } from '../../../common/utils/money.util';
+import { claimOrder } from '../claim-order';
 import { ReverseSaleDto } from '../dto/reverse-sale.dto';
 import { translateOrderStatus } from '../order-status.rules';
 
@@ -36,6 +38,7 @@ export class ReverseSaleUseCase {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly cashback: CashbackService,
   ) {}
 
   async execute(
@@ -101,6 +104,7 @@ export class ReverseSaleUseCase {
     );
 
     const result = await this.prisma.$transaction(async (tx) => {
+      await claimOrder(tx, tenantId, order);
       for (const item of order.items) {
         await this.returnItemToStock(
           tx,
@@ -161,10 +165,16 @@ export class ReverseSaleUseCase {
           select: { id: true },
         });
         payableId = payable.id;
-
       }
 
-
+      // O cashback usado volta para o saldo, nunca em dinheiro.
+      await this.cashback.undoSale(tx, {
+        tenantId,
+        userId,
+        customerId: order.customerId,
+        orderId,
+        orderNumber: order.orderNumber,
+      });
 
       const updated = await tx.order.update({
         where: { id: orderId },

@@ -3,6 +3,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { AuditService } from '../../audit/audit.service';
+import { CashbackService } from '../../cashback/cashback.service';
 import { TenantsService } from '../../tenants/tenants.service';
 import { OrderReceiptsService } from './order-receipts.service';
 
@@ -84,6 +85,7 @@ describe('OrderReceiptsService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: AuditService, useValue: audit },
         { provide: TenantsService, useValue: tenants },
+        { provide: CashbackService, useValue: { findForReceipt: jest.fn().mockResolvedValue(null) } },
       ],
     }).compile();
 

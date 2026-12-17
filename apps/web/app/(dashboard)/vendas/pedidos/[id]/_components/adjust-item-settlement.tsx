@@ -72,6 +72,13 @@ export function AdjustItemSettlement({
         </p>
       ) : null}
 
+      {preview.restoredCashback > 0 ? (
+        <p className="text-xs text-muted-foreground" data-testid="adjust-restored-cashback">
+          {formatCurrency(preview.restoredCashback)} de cashback usados na compra voltam para o saldo do
+          cliente, não em dinheiro.
+        </p>
+      ) : null}
+
       {moves ? (
         <div className="space-y-3 border-t pt-3">
           <label className="flex items-center gap-2 text-sm">

@@ -10,10 +10,10 @@ import { NAV_ITEMS, activeChildHref, filterNavItems } from './nav-items';
  * not against a hand-written list that can drift from it.
  */
 
-function menuFor(roleName: string) {
+function menuFor(roleName: string, modules: string[] = []) {
   const granted: string[] = getRolePermissions(roleName);
   const can = (permission: PermissionName) => granted.includes(permission);
-  const items = filterNavItems(NAV_ITEMS, can);
+  const items = filterNavItems(NAV_ITEMS, can, (module) => modules.includes(module));
   return {
     groups: items.map((item) => item.title),
     hrefs: items.flatMap((item) =>
@@ -21,6 +21,25 @@ function menuFor(roleName: string) {
     ),
   };
 }
+
+describe('contracted modules', () => {
+  it('shows nothing of Cashback to a company without the module, whatever the role', () => {
+    for (const role of ['owner', 'manager', 'seller', 'financial', 'viewer']) {
+      expect(menuFor(role).groups).not.toContain('Cashback');
+      expect(menuFor(role).hrefs.some((href) => href.startsWith('/cashback'))).toBe(false);
+    }
+  });
+
+  it('shows Cashback right after Clientes once the company has it', () => {
+    const { groups, hrefs } = menuFor('seller', ['cashback']);
+    expect(groups).toEqual(['Dashboard', 'Estoque', 'Vendas', 'Clientes', 'Cashback']);
+    expect(hrefs).toContain('/cashback/configuracoes');
+  });
+
+  it('still hides it from a role without the permission', () => {
+    expect(menuFor('warehouse', ['cashback']).groups).not.toContain('Cashback');
+  });
+});
 
 const ownerMenu = { can: () => true };
 

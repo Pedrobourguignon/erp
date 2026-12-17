@@ -1,5 +1,6 @@
 import {
   Controller,
+  ForbiddenException,
   Get,
   Post,
   Patch,
@@ -27,6 +28,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import {
+  CurrentPermissions,
   CurrentTenant,
   CurrentUser,
 } from '../../common/decorators/tenant.decorator';
@@ -71,7 +73,11 @@ export class OrdersController {
     @CurrentTenant() tenantId: string,
     @CurrentUser() userId: string,
     @Body() dto: CreateOrderDto,
+    @CurrentPermissions() permissions: string[],
   ) {
+    if (dto.cashback && !permissions.includes('cashback:redeem')) {
+      throw new ForbiddenException('Você não tem permissão para usar o cashback do cliente.');
+    }
     const order = await this.ordersService.create(tenantId, userId, dto);
     return { success: true, data: order };
   }
