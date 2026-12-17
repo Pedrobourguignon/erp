@@ -75,6 +75,23 @@ describe('CashbackRedeemField', () => {
     expect(form()).toEqual([20, 20]);
   });
 
+  it('removes the cashback in use, and only then offers to use it again', () => {
+    render(<Sale />);
+    expect(screen.queryByRole('button', { name: 'Remover cashback' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Usar R\$\s30,00/ }));
+    expect(form()).toEqual([30, 30]);
+    expect(screen.getByRole('button', { name: /Usar R\$\s30,00/ })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remover cashback' }));
+    expect(form()).toEqual([0, 30]);
+    expect(screen.getByRole('button', { name: /Usar R\$\s30,00/ })).toBeEnabled();
+  });
+
+  it('cannot use what the sale does not accept', () => {
+    render(<Sale productsTotal={40} />);
+    expect(screen.getByRole('button', { name: /Usar R\$\s0,00/ })).toBeDisabled();
+  });
+
   it('points out the value that no longer fits when the items change', () => {
     const { rerender } = render(<Sale />);
     fireEvent.change(field(), { target: { value: '3000' } });
@@ -86,7 +103,7 @@ describe('CashbackRedeemField', () => {
 
     rerender(<Sale productsTotal={40} />);
     expect(screen.getByText(/não aceita cashback\. Apague/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Não usar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remover cashback' }));
     expect(form()).toEqual([0, 0]);
   });
 

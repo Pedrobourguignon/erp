@@ -16,7 +16,7 @@ export default function CashbackSettingsPage() {
   const canManage = can("cashback:manage");
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <ListPageHeader
         title="Configurações do cashback"
         description="Quanto o cliente ganha, quando pode usar e quanto cada venda aceita."
