@@ -19,6 +19,16 @@ function imagesReady(doc: Document): Promise<void> {
   return Promise.all(images.map((img) => img.decode().catch(() => undefined))).then(() => undefined);
 }
 
+const FONT_TIMEOUT_MS = 2000;
+
+/** Waits for the app font inside the frame: printed too early, the text wraps as the fallback font. */
+function fontsReady(doc: Document): Promise<void> {
+  // Reading the layout is what makes the browser request the font.
+  void doc.body.offsetHeight;
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, FONT_TIMEOUT_MS));
+  return Promise.race([Promise.resolve(doc.fonts?.ready).then(() => undefined), timeout]);
+}
+
 /**
  * Prints the label pages from a hidden iframe, each page cut to its paper by a
  * named `@page`. Same approach as the receipt: the user stays on the screen and
@@ -32,6 +42,8 @@ export function LabelPrintFrame({ templates, children, onDone }: LabelPrintFrame
   useEffect(() => {
     const doc = frameRef.current?.contentDocument;
     if (!doc) {return;}
+    // next/font sets the font through classes of <body>, which the copied styles do not bring.
+    doc.body.className = document.body.className;
     setMountNode(doc.body);
     let active = true;
     void copyStyles(doc).then(() => {
@@ -50,7 +62,7 @@ export function LabelPrintFrame({ templates, children, onDone }: LabelPrintFrame
     const page = doc.createElement("style");
     page.textContent = labelPageCss(templates);
     doc.head.appendChild(page);
-    void imagesReady(doc).then(() => {
+    void Promise.all([imagesReady(doc), fontsReady(doc)]).then(() => {
       if (!active) {return;}
       printWindow(win);
       onDone();

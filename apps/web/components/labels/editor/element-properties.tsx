@@ -1,7 +1,7 @@
 "use client";
 
 import type { LabelElement } from "@erp/validators";
-import { AlignCenter, AlignLeft, AlignRight, Bold, Copy, Italic, Strikethrough, Trash2 } from "lucide-react";
+import { AlignCenter, AlignHorizontalJustifyCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, Bold, Copy, Italic, Strikethrough, Trash2 } from "lucide-react";
 import React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -46,7 +46,7 @@ function TextProperties({ element: el, set }: { element: Extract<LabelElement, {
         <Toggle active={Boolean(el.strike)} label="Riscado (preço “de”)" onClick={() => set({ strike: !el.strike })}><Strikethrough className="h-4 w-4" /></Toggle>
         <span className="mx-1 w-px bg-border" />
         <Toggle active={el.align === "left"} label="Alinhar à esquerda" onClick={() => set({ align: "left" })}><AlignLeft className="h-4 w-4" /></Toggle>
-        <Toggle active={el.align === "center"} label="Centralizar" onClick={() => set({ align: "center" })}><AlignCenter className="h-4 w-4" /></Toggle>
+        <Toggle active={el.align === "center"} label="Centralizar texto" onClick={() => set({ align: "center" })}><AlignCenter className="h-4 w-4" /></Toggle>
         <Toggle active={el.align === "right"} label="Alinhar à direita" onClick={() => set({ align: "right" })}><AlignRight className="h-4 w-4" /></Toggle>
       </div>
     </>
@@ -100,6 +100,17 @@ export function ElementProperties({ element, dispatch }: ElementPropertiesProps)
         {geometry.map((g) => (
           <MmField key={g.key} id={`${g.key}-${element.id}`} label={g.label} value={element[g.key]} step={0.5} onChange={(v) => set({ [g.key]: v })} />
         ))}
+      </div>
+      <div role="group" aria-labelledby={`centralizar-${element.id}`} className="space-y-1">
+        <p id={`centralizar-${element.id}`} className="text-xs text-muted-foreground">Centralizar na etiqueta</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Button type="button" variant="outline" size="sm" aria-label="Centralizar na horizontal" onClick={() => dispatch({ type: "center", id: element.id, axis: "horizontal" })}>
+            <AlignHorizontalJustifyCenter className="mr-2 h-4 w-4" />Horizontal
+          </Button>
+          <Button type="button" variant="outline" size="sm" aria-label="Centralizar na vertical" onClick={() => dispatch({ type: "center", id: element.id, axis: "vertical" })}>
+            <AlignVerticalJustifyCenter className="mr-2 h-4 w-4" />Vertical
+          </Button>
+        </div>
       </div>
       {element.type === "text" && <TextProperties element={element} set={set} />}
       {element.type === "barcode" && <BarcodeProperties element={element} set={set} />}

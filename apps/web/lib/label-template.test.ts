@@ -88,6 +88,13 @@ describe('labelTemplateSchema', () => {
   });
 });
 
+describe('tag preset', () => {
+  it('50 × 75 mm in 2 columns is a 105 mm roll with the labels side by side, no gap', () => {
+    const layout = LABEL_PRESETS.find((p) => p.id === 'roll-50x75-2')?.layout;
+    expect(layout).toMatchObject({ media: 'ROLL', labelWidthMm: 50, labelHeightMm: 75, columns: 2, gapXMm: 0, marginLeftMm: 2.5, pageWidthMm: 105, pageHeightMm: 75 });
+  });
+});
+
 describe('rollPageWidth', () => {
   it('is the labels plus the gaps plus both side margins', () => {
     expect(rollPageWidth({ labelWidthMm: 33, columns: 3, gapXMm: 2, marginLeftMm: 1.5 })).toBe(106);

@@ -63,6 +63,15 @@ describe('editorReducer', () => {
     expect(state.draft.elements[0]).toMatchObject({ x: 3.1, y: 1.1 });
   });
 
+  it('centers an element on the label, one axis at a time, as one undo step', () => {
+    let state = editorReducer(initialEditorState(draft([text])), { type: 'center', id: 't1', axis: 'horizontal' });
+    expect(state.draft.elements[0]).toMatchObject({ x: 10, y: 2, w: 20, h: 5 });
+    state = editorReducer(state, { type: 'center', id: 't1', axis: 'vertical' });
+    expect(state.draft.elements[0]).toMatchObject({ x: 10, y: 10, w: 20, h: 5 });
+    state = editorReducer(state, { type: 'undo' });
+    expect(state.draft.elements[0]).toMatchObject({ x: 10, y: 2 });
+  });
+
   it('resizes within the label and never below 1 mm', () => {
     let state = editorReducer(initialEditorState(draft([text])), { type: 'resize', id: 't1', w: 99, h: 0.2 });
     expect(state.draft.elements[0]).toMatchObject({ w: 38, h: 1 });
