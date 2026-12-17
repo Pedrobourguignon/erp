@@ -17,6 +17,7 @@ import {
   ShoppingCart,
   Minus,
   Plus,
+  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React, { useState, useCallback, useEffect, useRef } from "react";
@@ -1018,7 +1019,19 @@ export default function CounterSalePage() {
                   {cashbackUsed > 0 ? (
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-muted-foreground">Cashback usado</span>
-                      <span className="text-red-600">-{formatCurrency(cashbackUsed)}</span>
+                      <span className="flex items-center gap-1">
+                        <span className="text-red-600">-{formatCurrency(cashbackUsed)}</span>
+                        <Tooltip content="Remover o cashback usado">
+                          <button
+                            type="button"
+                            aria-label="Remover o cashback usado"
+                            onClick={() => setValue("cashback", 0, { shouldValidate: true })}
+                            className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </Tooltip>
+                      </span>
                     </div>
                   ) : null}
                   <div className="border-t pt-2">

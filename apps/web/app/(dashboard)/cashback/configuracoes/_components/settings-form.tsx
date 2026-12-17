@@ -84,14 +84,16 @@ export function CashbackSettingsForm({
       </div>
 
       {canManage ? (
-        <Button type="submit" disabled={update.isPending}>
-          {update.isPending ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Save className="mr-2 h-4 w-4" />
-          )}
-          Salvar regras
-        </Button>
+        <div className="flex justify-end">
+          <Button type="submit" disabled={update.isPending}>
+            {update.isPending ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="mr-2 h-4 w-4" />
+            )}
+            Salvar regras
+          </Button>
+        </div>
       ) : null}
     </form>
   );

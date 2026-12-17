@@ -105,15 +105,26 @@ function RedeemCard<T extends CashbackFormValues>({
               error={issue ?? undefined}
               className="min-w-0 flex-1"
             />
-            <Button
-              type="button"
-              variant="outline"
-              className="sm:mt-7"
-              disabled={used === limit}
-              onClick={() => onChange(limit)}
-            >
-              {limit === 0 ? "Não usar" : `Usar ${formatCurrency(limit)}`}
-            </Button>
+            <div className="flex gap-2 sm:mt-7">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={limit === 0 || used === limit}
+                onClick={() => onChange(limit)}
+              >
+                Usar {formatCurrency(limit)}
+              </Button>
+              {used > 0 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => onChange(0)}
+                >
+                  Remover cashback
+                </Button>
+              ) : null}
+            </div>
           </div>
           <p className="text-xs text-muted-foreground" data-testid="redeem-rule">
             {redeemRule(productsTotal, limit, data.rules, !!issue)}

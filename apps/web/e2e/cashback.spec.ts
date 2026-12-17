@@ -146,6 +146,49 @@ test.describe("cashback", () => {
     }
   });
 
+  test("CB-03: o cashback usado pode ser removido antes de concluir", async ({ appPage, apiClient }) => {
+    test.skip(!(await hasModule(apiClient)), "empresa sem o módulo Cashback");
+    const before = (await apiClient.get("/cashback/settings")).body as Body<Record<string, unknown>>;
+    expect((await apiClient.put("/cashback/settings", RULES)).status).toBe(200);
+    try {
+      await ensureOpenCashSession(apiClient);
+      const product = await createProduct(apiClient);
+      const customer = await createCustomer(apiClient);
+      await startSale(appPage, customer.name, product.sku);
+      await finishInCash(appPage);
+
+      await startSale(appPage, customer.name, product.sku);
+      const card = appPage.getByTestId("cashback-redeem-card");
+      // Pelo campo: usar e remover.
+      await card.getByRole("button", { name: /Usar R/ }).click();
+      await card.getByRole("button", { name: "Remover cashback" }).click();
+      await expect(appPage.getByText("Cashback usado")).toHaveCount(0);
+      // Pelo resumo.
+      await card.getByRole("button", { name: /Usar R/ }).click();
+      await expect(appPage.getByText("Cashback usado")).toBeVisible();
+      await appPage.getByRole("button", { name: "Remover o cashback usado" }).click();
+      await expect(appPage.getByText("Cashback usado")).toHaveCount(0);
+      const orderId = await finishInCash(appPage);
+
+      const order = ((await apiClient.get(`/orders/${orderId}`)).body as Body<{
+        totalAmount: string;
+        cashbackRedeemed: string;
+      }>).data;
+      expect(Number(order.cashbackRedeemed)).toBe(0);
+      expect(Number(order.totalAmount)).toBe(100);
+      // O saldo ficou intacto e a venda ainda gerou os 10% dela.
+      expect(await balanceOf(apiClient, customer.id)).toBe(20);
+    } finally {
+      const { configured, ...previous } = before.data;
+      await apiClient.put(
+        "/cashback/settings",
+        configured
+          ? Object.fromEntries(Object.keys(RULES).map((key) => [key, previous[key]]))
+          : { ...RULES, isActive: false }
+      );
+    }
+  });
+
   test("CB-02: empresa sem o módulo não vê menu, campo nem tela", async ({ page, session, baseURL }) => {
     const calls: string[] = [];
     page.on("request", (r) => {

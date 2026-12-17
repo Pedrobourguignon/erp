@@ -21,8 +21,8 @@ export function RedemptionCard({
       <CardHeader>
         <CardTitle className="text-lg">Como o cliente usa</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="max-w-md space-y-1">
+      <CardContent className="grid gap-4 sm:grid-cols-2">
+        <div className="min-w-0 space-y-1">
           <MoneyInput
             id="cashback-min-payable"
             name="minPayableAmount"
@@ -35,28 +35,28 @@ export function RedemptionCard({
             compra de R$ 100,00 aceita até R$ 50,00 de cashback.
           </p>
         </div>
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <input
-            type="checkbox"
-            disabled={disabled}
-            className="h-4 w-4 shrink-0 rounded border-input"
-            {...register("limitRedeem")}
-          />
-          Limitar também a uma parte da compra
-        </label>
-        {watch("limitRedeem") ? (
-          <div className="max-w-md">
+        <div className="min-w-0 space-y-3">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              disabled={disabled}
+              className="h-4 w-4 shrink-0 rounded border-input"
+              {...register("limitRedeem")}
+            />
+            Limitar também a uma parte da compra
+          </label>
+          {watch("limitRedeem") ? (
             <SettingsField
               id="cashback-max-redeem"
               label="Limite por venda *"
               suffix="%"
-              hint="Com 30%, uma compra de R$ 200,00 aceita até R$ 60,00 de cashback."
+              hint="Com 25%, o cliente precisa comprar 4 vezes o valor que quer usar: R$ 20,00 de cashback numa compra de R$ 80,00."
               error={errors.maxRedeemPercentage?.message}
               disabled={disabled}
               registration={register("maxRedeemPercentage")}
             />
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </CardContent>
     </Card>
   );
