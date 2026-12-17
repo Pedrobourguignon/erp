@@ -7,6 +7,7 @@ import React, { useState } from "react";
 import { LabelLinker } from "@/components/a11y/label-linker";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useClearCacheOnLogout } from "@/hooks/use-clear-cache-on-logout";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -21,6 +22,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         },
       })
   );
+  useClearCacheOnLogout(queryClient);
 
   return (
     <QueryClientProvider client={queryClient}>
