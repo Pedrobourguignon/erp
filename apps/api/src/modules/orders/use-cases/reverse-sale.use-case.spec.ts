@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { ReverseSaleUseCase } from './reverse-sale.use-case';
+import { CashbackService } from '../../cashback/cashback.service';
 import { AuditService } from '../../audit/audit.service';
 
 const TENANT_ID = 'tenant-uuid-001';
@@ -49,6 +50,7 @@ function makeOrder(overrides: Record<string, unknown> = {}) {
 function createMockPrisma() {
   const prisma = {
     order: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       findFirst: jest.fn().mockResolvedValue(makeOrder()),
       update: jest.fn().mockResolvedValue(makeOrder({ status: 'RETURNED' })),
     },
@@ -102,6 +104,7 @@ describe('ReverseSaleUseCase', () => {
   let useCase: ReverseSaleUseCase;
   let prisma: ReturnType<typeof createMockPrisma>;
   let audit: { record: jest.Mock };
+  const cashback = { undoSale: jest.fn() };
 
   beforeEach(async () => {
     prisma = createMockPrisma();
@@ -112,6 +115,7 @@ describe('ReverseSaleUseCase', () => {
         ReverseSaleUseCase,
         { provide: PrismaService, useValue: prisma },
         { provide: AuditService, useValue: audit },
+        { provide: CashbackService, useValue: cashback },
       ],
     }).compile();
 
@@ -121,6 +125,13 @@ describe('ReverseSaleUseCase', () => {
   afterEach(() => jest.clearAllMocks());
 
   const reason = { reason: 'Cliente desistiu da compra' };
+
+  it('devolve o cashback usado e retira o gerado, na mesma transação', async () => {
+    await useCase.execute(TENANT_ID, ORDER_ID, USER_ID, reason);
+    expect(cashback.undoSale).toHaveBeenCalledWith(prisma, {
+      tenantId: TENANT_ID, userId: USER_ID, customerId: 'cust-001', orderId: ORDER_ID, orderNumber: 'PED-000010',
+    });
+  });
 
   // ─── Eligibility ────────────────────────────────────────────────────
 
@@ -437,5 +448,16 @@ describe('ReverseSaleUseCase', () => {
     prisma.order.findFirst.mockResolvedValue(null);
     await expect(useCase.execute(TENANT_ID, ORDER_ID, USER_ID, reason)).rejects.toThrow();
     expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  // Clique duplo em "Estornar" lançava dois reembolsos e devolvia o estoque duas vezes.
+  it('não devolve estoque nem lança reembolso se outro estorno chegou antes', async () => {
+    prisma.order.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(useCase.execute(TENANT_ID, ORDER_ID, USER_ID, reason)).rejects.toThrow(
+      /acabou de ser alterado/,
+    );
+    expect(prisma.inventoryMovement.create).not.toHaveBeenCalled();
+    expect(prisma.accountsPayable.create).not.toHaveBeenCalled();
   });
 });

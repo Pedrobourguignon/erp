@@ -32,6 +32,7 @@ import {
   SearchableSelectBase,
   type SelectOption,
 } from "@/components/forms/searchable-select";
+import { CashbackRedeemField } from "@/components/sales/cashback-redeem-field";
 import { ScanNoticeBar } from "@/components/sales/scan-notice";
 import { VariantPickerDialog } from "@/components/sales/variant-picker-dialog";
 import { Button } from "@/components/ui/button";
@@ -51,7 +52,9 @@ import { useCartScanner } from "@/hooks/use-cart-scanner";
 import { useCashRegisterSessions } from "@/hooks/use-cash-registers";
 import { useInvalidSubmit } from "@/hooks/use-invalid-submit";
 import { useCreateOrder } from "@/hooks/use-orders";
+import { useSubmitOnce } from "@/hooks/use-submit-once";
 import api, { getApiErrorMessage } from "@/lib/api";
+import { cashbackIssue, totalAfterCashback } from "@/lib/cashback";
 import { placeInCart, splitVariantName } from "@/lib/counter-cart";
 import { scheduleScrollToFirstError } from "@/lib/form-errors";
 import { settlePayments, tenderedAmounts } from "@/lib/payment-settlement";
@@ -172,6 +175,7 @@ function counterSaleTotals(data: {
 function counterSaleSettlement(data: {
   items: { quantity: unknown; unitPrice: unknown; discount?: unknown }[];
   discount?: unknown;
+  cashback?: unknown;
   payments: { amount: unknown; methodType?: string }[];
 }) {
   return settlePayments(
@@ -179,7 +183,7 @@ function counterSaleSettlement(data: {
       amount: coerceNumber(p.amount) as number,
       isCash: p.methodType === "CASH",
     })),
-    counterSaleTotals(data).total
+    totalAfterCashback(counterSaleTotals(data).total, data.cashback)
   );
 }
 
@@ -191,6 +195,8 @@ const counterSaleSchema = z
       .array(orderPaymentSchema)
       .min(1, "Adicione pelo menos uma forma de pagamento"),
     discount: z.preprocess(coerceNumber, z.number().min(0).default(0)),
+    cashback: z.preprocess(coerceNumber, z.number().min(0).default(0)),
+    cashbackLimit: z.number().default(0),
     notes: z.string().max(1000).optional(),
   })
   .refine(
@@ -200,6 +206,10 @@ const counterSaleSchema = z
       path: ["discount"],
     }
   )
+  .superRefine((data, ctx) => {
+    const message = cashbackIssue(data.cashback, data.cashbackLimit);
+    if (message) {ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cashback"], message });}
+  })
   .refine(
     // VD-08: cash above the total is change, not an error. The settlement says
     // whether the sale is covered; the excess never reaches the API.
@@ -304,6 +314,8 @@ export default function CounterSalePage() {
       items: [],
       payments: [],
       discount: 0,
+      cashback: 0,
+      cashbackLimit: 0,
       notes: "",
     },
   });
@@ -327,7 +339,7 @@ export default function CounterSalePage() {
       discount: Number(item.discount) || 0,
     });
 
-  const { subtotal, total } = calculateOrderTotals({
+  const { subtotal, total: productsTotal } = calculateOrderTotals({
     items: items.map((item) => ({
       quantity: Number(item.quantity) || 0,
       unitPrice: Number(item.unitPrice) || 0,
@@ -335,6 +347,8 @@ export default function CounterSalePage() {
     })),
     discount: Number(orderDiscount) || 0,
   });
+  const cashbackUsed = Number(watch("cashback")) || 0;
+  const total = totalAfterCashback(productsTotal, cashbackUsed);
 
   // ─── Customer loader ──────────────────────────────────────────────
 
@@ -515,14 +529,14 @@ export default function CounterSalePage() {
 
   // ─── Submit ───────────────────────────────────────────────────────
 
-  const onSubmit = async (data: CounterSaleFormValues) => {
+  const onSubmit = useSubmitOnce(async (data: CounterSaleFormValues) => {
     if (cashRegisterBlocksSale) {
       addToast("Abra o caixa para registrar vendas no balcão.", "error");
-      return;
+      return false;
     }
     if (needsSessionChoice && !sessionId) {
       addToast("Selecione em qual caixa a venda será registrada.", "error");
-      return;
+      return false;
     }
     // VD-21: the availableStock in the cart is a snapshot from the product
     // search. Confirm it against the server before charging the customer.
@@ -545,7 +559,7 @@ export default function CounterSalePage() {
         `Estoque insuficiente de ${first.productName}: ${first.available} un. disponíveis para ${first.quantity} solicitadas.`,
         "error"
       );
-      return;
+      return false;
     }
 
     const settlement = counterSaleSettlement(data);
@@ -579,6 +593,7 @@ export default function CounterSalePage() {
         })),
         shippingCost: 0,
         discount: Number(data.discount) || 0,
+        cashback: Number(data.cashback) || undefined,
         notes: data.notes || undefined,
         cashRegisterSessionId: selectedSessionId || undefined,
       });
@@ -589,14 +604,16 @@ export default function CounterSalePage() {
         "success"
       );
       router.push(`/vendas/pedidos/${result.data.id}`);
+      return true;
     } catch (err) {
       addToast(
         getApiErrorMessage(err) ??
           "Erro ao finalizar venda. Verifique o estoque e tente novamente.",
         "error"
       );
+      return false;
     }
-  };
+  });
 
   // ─── Stock validation ─────────────────────────────────────────────
 
@@ -623,7 +640,7 @@ export default function CounterSalePage() {
         </div>
       </div>
 
-      <form ref={formRef} onSubmit={handleSubmit((data) => onSubmit(data), onInvalid)}
+      <form ref={formRef} onSubmit={handleSubmit(onSubmit, onInvalid)}
         noValidate
       >
         <div className="grid gap-6 lg:grid-cols-3">
@@ -924,6 +941,12 @@ export default function CounterSalePage() {
               </CardContent>
             </Card>
 
+            <CashbackRedeemField
+              control={control as never}
+              customerId={watch("customerId")}
+              productsTotal={productsTotal}
+            />
+
             {/* Payment */}
             <Card>
               <CardHeader>
@@ -934,6 +957,7 @@ export default function CounterSalePage() {
                   control={control as never}
                   setValue={setValue as never}
                   totalAmount={total}
+                  cashback={cashbackUsed}
                   errors={errors.payments as never}
                   onMissingAccountChange={setHasMissingAccount}
                 />
@@ -991,6 +1015,12 @@ export default function CounterSalePage() {
                       </span>
                     </div>
                   )}
+                  {cashbackUsed > 0 ? (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Cashback usado</span>
+                      <span className="text-red-600">-{formatCurrency(cashbackUsed)}</span>
+                    </div>
+                  ) : null}
                   <div className="border-t pt-2">
                     <div className="flex items-center justify-between font-semibold">
                       <span>Total</span>

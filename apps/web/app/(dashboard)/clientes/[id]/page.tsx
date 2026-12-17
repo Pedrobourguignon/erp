@@ -38,6 +38,7 @@ import {
 } from "@/lib/utils";
 
 import { AddressesTab } from "./_components/addresses-tab";
+import { CashbackSummary } from "./_components/cashback-summary";
 
 
 
@@ -154,6 +155,8 @@ export default function CustomerDetailPage() {
         <SummaryCard icon={<ShoppingCart className="h-5 w-5" />} label="Total de Pedidos" value={String(customer.totalOrders ?? 0)} />
         <SummaryCard icon={<DollarSign className="h-5 w-5" />} label="Total Gasto" value={formatCurrency(customer.totalSpent ?? 0)} />
       </div>
+
+      <CashbackSummary customerId={customerId} />
 
       <div className="flex gap-1 overflow-x-auto border-b">
         {tabs.map((tab) => (

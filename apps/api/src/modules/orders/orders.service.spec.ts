@@ -1,9 +1,11 @@
+import { Prisma } from '@prisma/client';
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { OrderStatus } from '@erp/shared-types';
 import { OrdersService } from './orders.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { CashbackService } from '../cashback/cashback.service';
 import { AuditService } from '../audit/audit.service';
 import {
   OrderCreatedEvent,
@@ -82,6 +84,7 @@ function makeProduct(id: string, overrides: Record<string, unknown> = {}) {
 function createMockPrisma() {
   const prisma = {
     order: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       findMany: jest.fn(),
       findFirst: jest.fn(),
       findUnique: jest.fn(),
@@ -136,9 +139,11 @@ describe('OrdersService', () => {
   let prisma: ReturnType<typeof createMockPrisma>;
   let audit: { record: jest.Mock; findForEntity: jest.Mock };
   let eventEmitter: ReturnType<typeof createMockEventEmitter>;
+  let cashback: { assertRedeemable: jest.Mock; redeem: jest.Mock; earn: jest.Mock; undoSale: jest.Mock };
 
   beforeEach(async () => {
     audit = { record: jest.fn().mockResolvedValue(undefined), findForEntity: jest.fn().mockResolvedValue([]) };
+    cashback = { assertRedeemable: jest.fn(), redeem: jest.fn(), earn: jest.fn(), undoSale: jest.fn() };
     prisma = createMockPrisma();
     eventEmitter = createMockEventEmitter();
 
@@ -148,6 +153,7 @@ describe('OrdersService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: EventEmitter2, useValue: eventEmitter },
         { provide: AuditService, useValue: audit },
+        { provide: CashbackService, useValue: cashback },
       ],
     }).compile();
 
@@ -577,6 +583,17 @@ describe('OrdersService', () => {
 
       await expect(service.create(TENANT_ID, USER_ID, dto as any)).rejects.toThrow(
         BadRequestException,
+      );
+    });
+
+    // Clique duplo ou dois caixas no mesmo instante: virava "Internal server error".
+    it('should explain a sale refused because another took the same number', async () => {
+      prisma.order.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'x' }),
+      );
+
+      await expect(service.create(TENANT_ID, USER_ID, createDto as any)).rejects.toThrow(
+        /Outra venda foi registrada no mesmo instante/,
       );
     });
 
@@ -1679,6 +1696,78 @@ describe('OrdersService', () => {
         NotFoundException,
       );
       expect(audit.findForEntity).not.toHaveBeenCalled();
+    });
+  });
+
+  // ─── Cashback ───────────────────────────────────────────────────────
+
+  describe('cashback', () => {
+    const dto = {
+      customerId: 'cust-1',
+      items: [{ productId: 'prod-1', quantity: 2, unitPrice: 100 }],
+      discount: 20,
+      shippingCost: 15,
+    };
+    const createdData = () => prisma.order.create.mock.calls[0][0].data;
+
+    beforeEach(() => {
+      prisma.product.findMany.mockResolvedValue([makeProduct('prod-1')]);
+      prisma.order.findFirst.mockResolvedValue(null);
+      prisma.inventoryItem.findFirst.mockResolvedValue({ id: 'inv-1', available: 100 });
+      (prisma.inventoryItem as Record<string, jest.Mock>).findMany = jest
+        .fn()
+        .mockResolvedValue([{ id: 'inv-1', productId: 'prod-1', variantId: null, available: 100 }]);
+      prisma.order.create.mockImplementation(async ({ data }) => makeOrder({ ...data, items: [] }));
+    });
+
+    it('abate o total antes de conferir os pagamentos e gasta o saldo na transação', async () => {
+      await service.create(TENANT_ID, USER_ID, { ...dto, cashback: 30 } as never);
+
+      expect(cashback.assertRedeemable).toHaveBeenCalledWith(TENANT_ID, {
+        customerId: 'cust-1', amount: 30, productsTotal: 180,
+      });
+      expect(createdData()).toMatchObject({ discount: 20, cashbackRedeemed: 30, totalAmount: 165 });
+      expect(cashback.redeem).toHaveBeenCalledWith(
+        prisma, expect.objectContaining({ tenantId: TENANT_ID, customerId: 'cust-1' }), 30,
+      );
+      // O pedido só gera cashback na entrega.
+      expect(cashback.earn).not.toHaveBeenCalled();
+    });
+
+    it('recusado o resgate, nenhuma venda é gravada', async () => {
+      cashback.assertRedeemable.mockRejectedValue(new BadRequestException('saldo'));
+      await expect(
+        service.create(TENANT_ID, USER_ID, { ...dto, cashback: 30 } as never),
+      ).rejects.toThrow('saldo');
+      expect(prisma.order.create).not.toHaveBeenCalled();
+    });
+
+    it('sem cashback, nada é consultado nem gasto', async () => {
+      await service.create(TENANT_ID, USER_ID, dto as never);
+      expect(cashback.assertRedeemable).not.toHaveBeenCalled();
+      expect(cashback.redeem).not.toHaveBeenCalled();
+      expect(createdData()).toMatchObject({ cashbackRedeemed: 0, totalAmount: 195 });
+    });
+
+    it('a entrega gera sobre produtos menos desconto e cashback, sem frete', async () => {
+      prisma.order.findFirst.mockResolvedValue(makeOrder({ status: 'SHIPPED', discount: 20, cashbackRedeemed: 30 }));
+      prisma.order.update.mockResolvedValue(makeOrder({ status: 'DELIVERED' }));
+      await service.updateStatus(TENANT_ID, 'order-uuid-001', USER_ID, { status: 'DELIVERED' } as never);
+      expect(cashback.earn).toHaveBeenCalledWith(prisma, expect.objectContaining({ orderId: 'order-uuid-001' }), 150);
+    });
+
+    it('pedido de marketplace entregue não gera', async () => {
+      prisma.order.findFirst.mockResolvedValue(makeOrder({ status: 'SHIPPED', origin: 'SHOPEE' }));
+      prisma.order.update.mockResolvedValue(makeOrder({ status: 'DELIVERED' }));
+      await service.updateStatus(TENANT_ID, 'order-uuid-001', USER_ID, { status: 'DELIVERED' } as never);
+      expect(cashback.earn).not.toHaveBeenCalled();
+    });
+
+    it('cancelar desfaz o cashback na mesma transação', async () => {
+      prisma.order.findFirst.mockResolvedValue(makeOrder());
+      prisma.order.update.mockResolvedValue(makeOrder({ status: 'CANCELLED' }));
+      await service.cancel(TENANT_ID, 'order-uuid-001', USER_ID, { reason: 'Desistiu' });
+      expect(cashback.undoSale).toHaveBeenCalledWith(prisma, expect.objectContaining({ orderId: 'order-uuid-001' }));
     });
   });
 });

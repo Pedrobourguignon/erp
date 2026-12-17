@@ -1,3 +1,4 @@
+import { claimOrder } from '../claim-order';
 import { AuditService } from '../../audit/audit.service';
 import {
   BadRequestException,
@@ -11,6 +12,7 @@ import {
   type ItemAdjustmentResult,
 } from '@erp/validators';
 import { canAdjustOrderItems } from '@erp/constants';
+import { CashbackService } from '../../cashback/cashback.service';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import {
   formatBRL,
@@ -50,11 +52,13 @@ interface LoadedItem {
 
 interface LoadedOrder {
   id: string;
+  updatedAt: Date;
   orderNumber: string;
   status: string;
   customerId: string | null;
   cashRegisterSessionId: string | null;
   discount: Prisma.Decimal | number;
+  cashbackRedeemed: Prisma.Decimal | number;
   shippingCost: Prisma.Decimal | number;
   items: LoadedItem[];
 }
@@ -100,6 +104,7 @@ export class AdjustOrderItemUseCase {
     private readonly prisma: PrismaService,
     private readonly finance: OrderAdjustmentFinance,
     private readonly audit: AuditService,
+    private readonly cashback: CashbackService,
   ) {}
 
   async execute(
@@ -156,6 +161,7 @@ export class AdjustOrderItemUseCase {
       settled: outcome.settled,
       subtotal: plan.math.order.subtotal,
       discount: plan.math.order.discount,
+      restoredCashback: plan.math.restoredCashback,
       totalAmount: outcome.totalAmount,
       status: outcome.status,
     };
@@ -193,6 +199,7 @@ export class AdjustOrderItemUseCase {
       order: {
         subtotal: subtotalOf(order.items),
         discount: toMoney(order.discount),
+        cashback: toMoney(order.cashbackRedeemed),
       },
       replacement: !replacement
         ? null
@@ -223,12 +230,14 @@ export class AdjustOrderItemUseCase {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, tenantId, deletedAt: null },
       select: {
+        updatedAt: true,
         id: true,
         orderNumber: true,
         status: true,
         customerId: true,
         cashRegisterSessionId: true,
         discount: true,
+        cashbackRedeemed: true,
         shippingCost: true,
         items: {
           select: {
@@ -334,6 +343,7 @@ export class AdjustOrderItemUseCase {
   private async apply(tx: Tx, tenantId: string, userId: string, plan: Plan) {
     const { order, item, quantity, replacement, math } = plan;
     const reference = replacement ? 'order_exchange' : 'order_return';
+    await claimOrder(tx, tenantId, order);
 
     if (replacement) {
       await issueReplacementStock(tx, tenantId, order.id, userId, replacement, quantity);
@@ -351,6 +361,24 @@ export class AdjustOrderItemUseCase {
       : null;
 
     const { totalAmount, status } = await this.updateOrder(tx, plan, userId, newOrderItemId);
+
+    await this.cashback.adjustSale(
+      tx,
+      {
+        tenantId,
+        userId,
+        customerId: order.customerId,
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+      },
+      {
+        restored: math.restoredCashback,
+        base: subtractMoney(
+          subtractMoney(math.order.subtotal, math.order.discount),
+          math.order.cashback,
+        ),
+      },
+    );
 
     const adjustment = await tx.orderAdjustment.create({
       data: this.adjustmentData(tenantId, userId, plan, newOrderItemId),
@@ -415,6 +443,7 @@ export class AdjustOrderItemUseCase {
     const { order, item, math } = plan;
     const totalAmount = sumMoney([
       subtractMoney(math.order.subtotal, math.order.discount),
+      -math.order.cashback,
       order.shippingCost,
     ]);
     const nothingLeft =
@@ -428,6 +457,7 @@ export class AdjustOrderItemUseCase {
       data: {
         subtotal: math.order.subtotal,
         discount: math.order.discount,
+        cashbackRedeemed: math.order.cashback,
         totalAmount,
         ...(nothingLeft ? { status: 'RETURNED' as const } : {}),
       },
@@ -458,7 +488,9 @@ export class AdjustOrderItemUseCase {
     const what = replacement
       ? `Troca: ${quantity}x ${item.name} → ${replacement.name}`
       : `Devolução: ${quantity}x ${item.name}`;
-    return [`${what} (${money})`, reason].filter(Boolean).join(' — ').slice(0, 1000);
+    const cashback =
+      math.restoredCashback > 0 ? `${formatBRL(math.restoredCashback)} de cashback voltam ao saldo` : null;
+    return [`${what} (${money})`, cashback, reason].filter(Boolean).join(' — ').slice(0, 1000);
   }
 
   private adjustmentData(

@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Reflector } from '@nestjs/core';
 import { OrdersController } from './orders.controller';
@@ -113,12 +114,23 @@ describe('OrdersController', () => {
 
   // ─── create ───────────────────────────────────────────────────────────
   describe('POST /orders', () => {
+    it('recusa usar cashback sem a permissão, e aceita com ela', async () => {
+      const dto = { cashback: 10, items: [] };
+      await expect(
+        controller.create(TENANT_ID, USER_ID, dto as any, ['orders:create']),
+      ).rejects.toThrow(ForbiddenException);
+      expect(ordersService.create).not.toHaveBeenCalled();
+
+      await controller.create(TENANT_ID, USER_ID, dto as any, ['orders:create', 'cashback:redeem']);
+      expect(ordersService.create).toHaveBeenCalledWith(TENANT_ID, USER_ID, dto);
+    });
+
     it('should pass tenantId, userId, and dto to service.create', async () => {
       const dto = { customerId: 'cust-001', items: [{ productId: 'prod-001', quantity: 2, unitPrice: 100 }] };
       const createdOrder = makeOrder();
       ordersService.create.mockResolvedValue(createdOrder);
 
-      const result = await controller.create(TENANT_ID, USER_ID, dto as any);
+      const result = await controller.create(TENANT_ID, USER_ID, dto as any, ['orders:create']);
 
       expect(ordersService.create).toHaveBeenCalledWith(TENANT_ID, USER_ID, dto);
       expect(result).toEqual({ success: true, data: createdOrder });

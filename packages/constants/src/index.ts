@@ -119,6 +119,7 @@ export * from './permissions';
 // ─── Tenant plan and tax regime ────────────────────────────────────────
 
 export * from './tenant';
+export * from './modules';
 
 // ─── Brazilian tax rates ───────────────────────────────────────────────
 

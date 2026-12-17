@@ -42,7 +42,8 @@ export class TenantsService {
       name: 'manager',
       description: 'Gerente - acesso à maioria dos módulos',
       filter: (p: { resource: string; action: string }) =>
-        !['users', 'settings'].includes(p.resource) || p.action === 'read',
+        !(p.resource === 'cashback' && p.action === 'manage') &&
+        (!['users', 'settings'].includes(p.resource) || p.action === 'read'),
     },
     {
       name: 'operator',
@@ -91,6 +92,7 @@ export class TenantsService {
         addressZipCode: true,
         receiptFormat: true,
         receiptFooter: true,
+        modules: true,
         trialEndsAt: true,
         createdAt: true,
         updatedAt: true,
@@ -169,6 +171,7 @@ export class TenantsService {
         addressZipCode: true,
         receiptFormat: true,
         receiptFooter: true,
+        modules: true,
         updatedAt: true,
       },
     });

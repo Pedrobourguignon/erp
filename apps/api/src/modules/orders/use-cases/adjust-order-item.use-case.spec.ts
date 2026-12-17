@@ -4,6 +4,7 @@ import { AdjustOrderItemUseCase } from './adjust-order-item.use-case';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { FinancialSettlementsService } from '../../financial/financial-settlements.service';
 import { OrderAdjustmentFinance } from './order-adjustment.finance';
+import { CashbackService } from '../../cashback/cashback.service';
 import { AuditService } from '../../audit/audit.service';
 
 const TENANT_A = 'tenant-aaa-111';
@@ -23,7 +24,7 @@ function createMockTx() {
       delete: jest.fn().mockResolvedValue({}),
       create: jest.fn().mockResolvedValue({ id: 'item-new' }),
     },
-    order: { update: jest.fn().mockResolvedValue({}) },
+    order: { update: jest.fn().mockResolvedValue({}), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     orderAdjustment: {
       create: jest.fn().mockResolvedValue({ id: 'adj-1' }),
       update: jest.fn().mockResolvedValue({}),
@@ -110,11 +111,14 @@ describe('AdjustOrderItemUseCase', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: FinancialSettlementsService, useValue: settlements },
         { provide: AuditService, useValue: audit },
+        { provide: CashbackService, useValue: cashback },
       ],
     }).compile();
 
     useCase = module.get(AdjustOrderItemUseCase);
   });
+
+  const cashback = { adjustSale: jest.fn() };
 
   afterEach(() => jest.clearAllMocks());
 
@@ -127,6 +131,20 @@ describe('AdjustOrderItemUseCase', () => {
       ncm: null,
     });
   }
+
+  it('devolução de venda com cashback: dinheiro volta em dinheiro, cashback volta ao saldo', async () => {
+    prisma.order.findFirst.mockResolvedValue(makeOrder({ discount: 20, cashbackRedeemed: 30 }));
+
+    const result = await useCase.execute(TENANT_A, ORDER_ID, USER_ID, { orderItemId: 'item-1', quantity: 1 });
+
+    expect(result).toMatchObject({ difference: -75, restoredCashback: 15, totalAmount: 75 });
+    expect(tx.order.update.mock.calls[0][0].data).toMatchObject({
+      subtotal: 100, discount: 10, cashbackRedeemed: 15, totalAmount: 75,
+    });
+    expect(cashback.adjustSale).toHaveBeenCalledWith(
+      tx, expect.objectContaining({ orderId: ORDER_ID, customerId: 'cust-1' }), { restored: 15, base: 75 },
+    );
+  });
 
   describe('quando a troca é permitida', () => {
     it('busca o pedido sempre escopado pelo tenant', async () => {

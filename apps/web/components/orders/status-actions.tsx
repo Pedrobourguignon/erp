@@ -2,7 +2,7 @@
 
 import type { OrderStatus } from "@erp/shared-types";
 import { MoreHorizontal } from "lucide-react";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -56,6 +56,9 @@ export function StatusActions({
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
 
+  /** O `isPending` só liga no render seguinte: um clique duplo mandava dois estornos. */
+  const confirming = useRef(false);
+
   const actions = getOrderStatusActions(allowedTransitions, { origin, status });
   const { primary, overflow } = splitOrderActions(actions);
 
@@ -81,7 +84,7 @@ export function StatusActions({
   };
 
   const handleConfirm = async () => {
-    if (!pending) {
+    if (!pending || confirming.current) {
       return;
     }
 
@@ -94,6 +97,7 @@ export function StatusActions({
       return;
     }
 
+    confirming.current = true;
     try {
       if (pending.targetStatus === "CANCELLED") {
         await cancelOrder.mutateAsync({ id: orderId, reason });
@@ -128,6 +132,8 @@ export function StatusActions({
         "error"
       );
       close();
+    } finally {
+      confirming.current = false;
     }
   };
 

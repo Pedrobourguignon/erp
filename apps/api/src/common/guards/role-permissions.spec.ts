@@ -248,3 +248,30 @@ describe('labels (etiquetas de produto)', () => {
     expect(getRolePermissions('financial').filter((p) => p.startsWith('labels:'))).toEqual([]);
   });
 });
+
+describe('cashback (módulo contratado)', () => {
+  it('só dono e administrador mudam as regras', () => {
+    expect(PERMISSIONS).toContain('cashback:manage');
+    expect(getRolePermissions('owner')).toContain('cashback:manage');
+    expect(getRolePermissions('admin')).toContain('cashback:manage');
+    for (const role of ['manager', 'seller', 'warehouse', 'financial', 'viewer']) {
+      expect(getRolePermissions(role)).not.toContain('cashback:manage');
+    }
+  });
+
+  it('gerente e vendedor veem o saldo e resgatam na venda', () => {
+    for (const role of ['manager', 'seller']) {
+      expect(getRolePermissions(role)).toEqual(
+        expect.arrayContaining(['cashback:read', 'cashback:redeem']),
+      );
+    }
+  });
+
+  it('financeiro e visualizador só veem; estoquista não', () => {
+    for (const role of ['financial', 'viewer']) {
+      expect(getRolePermissions(role)).toContain('cashback:read');
+      expect(getRolePermissions(role)).not.toContain('cashback:redeem');
+    }
+    expect(getRolePermissions('warehouse').filter((p) => p.startsWith('cashback:'))).toEqual([]);
+  });
+});

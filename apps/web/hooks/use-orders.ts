@@ -15,6 +15,8 @@ import {
 
 import api from "@/lib/api";
 
+import { cashbackKeys } from "./use-cashback";
+
 export type { OrderStatusHistoryEntry };
 
 // ─── Extended order types for frontend ──────────────────────────────────
@@ -198,6 +200,7 @@ export function useUpdateOrderStatus() {
       );
       return data;
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: cashbackKeys.all }),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: orderKeys.lists() });
       queryClient.invalidateQueries({
@@ -232,6 +235,7 @@ export function useCancelOrder() {
       );
       return data;
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: cashbackKeys.all }),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: orderKeys.lists() });
       queryClient.invalidateQueries({
@@ -274,6 +278,7 @@ export function useReverseSale() {
       );
       return data;
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: cashbackKeys.all }),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: orderKeys.lists() });
       queryClient.invalidateQueries({
@@ -316,6 +321,8 @@ export interface CreateOrderPayload {
   shippingCost: number;
   /** Order-level discount, applied on top of per-item discounts. */
   discount?: number;
+  /** Cashback usado: abate do total; a API recusa acima do permitido. */
+  cashback?: number;
   notes?: string;
   /**
    * Caixa em que a venda é registrada. Obrigatório quando há mais de um caixa
@@ -332,6 +339,7 @@ export function useCreateOrder() {
       const { data } = await api.post<ApiResponse<Order>>("/orders", payload);
       return data;
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: cashbackKeys.all }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: orderKeys.lists() });
     },

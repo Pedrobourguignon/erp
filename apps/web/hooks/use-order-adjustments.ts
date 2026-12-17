@@ -3,6 +3,7 @@ import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-q
 
 import api from "@/lib/api";
 
+import { cashbackKeys } from "./use-cashback";
 import { orderKeys } from "./use-orders";
 
 /**
@@ -44,6 +45,7 @@ function invalidateAfterAdjustment(queryClient: QueryClient, orderId: string) {
   queryClient.invalidateQueries({ queryKey: ["products"] });
   queryClient.invalidateQueries({ queryKey: ["financial-entries"] });
   queryClient.invalidateQueries({ queryKey: ["cash-registers"] });
+  queryClient.invalidateQueries({ queryKey: cashbackKeys.all });
 }
 
 export function useExchangeOrderItem() {

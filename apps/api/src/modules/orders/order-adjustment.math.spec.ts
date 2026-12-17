@@ -20,7 +20,7 @@ describe('calculateItemAdjustment', () => {
       expect(result.returnedValue).toBe(100);
       expect(result.difference).toBe(-100);
       expect(result.remainingItem).toEqual({ quantity: 1, totalPrice: 100, discount: 0 });
-      expect(result.order).toEqual({ subtotal: 100, discount: 0 });
+      expect(result.order).toEqual({ subtotal: 100, discount: 0, cashback: 0 });
     });
 
     it('rateia o desconto do pedido: R$ 20 em R$ 200, item de R$ 100 devolve R$ 90', () => {
@@ -34,7 +34,7 @@ describe('calculateItemAdjustment', () => {
       expect(result.returnedValue).toBe(90);
       expect(result.difference).toBe(-90);
       // O restante do pedido mantém a mesma proporção de desconto.
-      expect(result.order).toEqual({ subtotal: 100, discount: 10 });
+      expect(result.order).toEqual({ subtotal: 100, discount: 10, cashback: 0 });
       expect(result.remainingItem.quantity).toBe(0);
     });
 
@@ -70,7 +70,7 @@ describe('calculateItemAdjustment', () => {
         order: second.order,
       });
 
-      expect(third.order).toEqual({ subtotal: 0, discount: 0 });
+      expect(third.order).toEqual({ subtotal: 0, discount: 0, cashback: 0 });
       const refunded =
         first.returnedValue + second.returnedValue + third.returnedValue;
       expect(Math.round(refunded * 100)).toBe(8999);
@@ -98,7 +98,7 @@ describe('calculateItemAdjustment', () => {
 
       expect(result.newValue).toBe(130);
       expect(result.difference).toBe(30);
-      expect(result.order).toEqual({ subtotal: 230, discount: 0 });
+      expect(result.order).toEqual({ subtotal: 230, discount: 0, cashback: 0 });
     });
 
     it('devolve a diferença quando o novo é mais barato', () => {
@@ -122,7 +122,7 @@ describe('calculateItemAdjustment', () => {
 
       expect(result.carriedDiscount).toBe(10);
       expect(result.difference).toBe(0);
-      expect(result.order).toEqual({ subtotal: 200, discount: 20 });
+      expect(result.order).toEqual({ subtotal: 200, discount: 20, cashback: 0 });
     });
 
     it('com desconto, cobra só a diferença de preço de tabela', () => {
@@ -134,7 +134,7 @@ describe('calculateItemAdjustment', () => {
       });
 
       expect(result.difference).toBe(50);
-      expect(result.order).toEqual({ subtotal: 250, discount: 20 });
+      expect(result.order).toEqual({ subtotal: 250, discount: 20, cashback: 0 });
     });
 
     it('produto novo mais barato que o desconto rateado: devolve no máximo o que foi pago', () => {
@@ -149,7 +149,7 @@ describe('calculateItemAdjustment', () => {
       expect(result.carriedDiscount).toBe(30);
       expect(result.newNetValue).toBe(0);
       expect(result.difference).toBe(-50);
-      expect(result.order).toEqual({ subtotal: 30, discount: 30 });
+      expect(result.order).toEqual({ subtotal: 30, discount: 30, cashback: 0 });
     });
 
     it('mantém a identidade: total depois = total antes + diferença', () => {
@@ -182,7 +182,55 @@ describe('calculateItemAdjustment', () => {
       expect(result.newValue).toBe(45);
       expect(result.newItemDiscount).toBe(5);
       expect(result.difference).toBe(0);
-      expect(result.order).toEqual({ subtotal: 135, discount: 13.5 });
+      expect(result.order).toEqual({ subtotal: 135, discount: 13.5, cashback: 0 });
+    });
+  });
+
+  describe('cashback usado na venda', () => {
+    // Um produto de R$ 100 pago com R$ 50 de cashback e R$ 50 em dinheiro.
+    const paidWithCashback = {
+      item: { quantity: 1, totalPrice: 100, discount: 0 },
+      quantity: 1,
+      order: { subtotal: 100, discount: 0, cashback: 50 },
+    };
+
+    it('devolução: dinheiro volta em dinheiro e cashback volta para o saldo', () => {
+      const result = calculateItemAdjustment(paidWithCashback);
+
+      expect(result.difference).toBe(-50);
+      expect(result.restoredCashback).toBe(50);
+      expect(result.order).toEqual({ subtotal: 0, discount: 0, cashback: 0 });
+    });
+
+    it('devolução parcial leva só a parte das unidades devolvidas', () => {
+      const result = calculateItemAdjustment({
+        item: { quantity: 2, totalPrice: 200, discount: 0 },
+        quantity: 1,
+        order: { subtotal: 200, discount: 20, cashback: 30 },
+      });
+
+      expect(result.returnedValue).toBe(75);
+      expect(result.restoredCashback).toBe(15);
+      expect(result.order).toEqual({ subtotal: 100, discount: 10, cashback: 15 });
+    });
+
+    it('troca pelo mesmo preço ou mais caro mantém o cashback na venda', () => {
+      const same = calculateItemAdjustment({ ...paidWithCashback, replacement: { keepPrice: true } });
+      const dearer = calculateItemAdjustment({ ...paidWithCashback, replacement: { unitPrice: 150 } });
+
+      expect(same.difference).toBe(0);
+      expect(same.restoredCashback).toBe(0);
+      expect(dearer.difference).toBe(50);
+      expect(dearer.restoredCashback).toBe(0);
+    });
+
+    it('troca por um mais barato não sai de graça nem vira dinheiro', () => {
+      const result = calculateItemAdjustment({ ...paidWithCashback, replacement: { unitPrice: 40 } });
+
+      expect(result.newNetValue).toBe(20);
+      expect(result.difference).toBe(-30);
+      expect(result.restoredCashback).toBe(30);
+      expect(result.order).toEqual({ subtotal: 40, discount: 0, cashback: 20 });
     });
   });
 

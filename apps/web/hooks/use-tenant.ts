@@ -30,6 +30,8 @@ export interface Tenant {
   addressZipCode: string | null;
   receiptFormat: ReceiptFormat;
   receiptFooter: string | null;
+  /** Módulos contratados (ex.: "cashback"); quem liga é o dono do HubScale. */
+  modules: string[];
 }
 
 export interface TenantUsageLimit {
