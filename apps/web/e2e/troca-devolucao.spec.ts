@@ -391,8 +391,11 @@ test.describe("troca e devolução de item", () => {
 
     const amount = dialog.getByTestId("adjust-headline-amount");
     await expect(amount).toHaveText(BRL("100,00"));
-    const color = await amount.evaluate((el) => getComputedStyle(el).color);
-    const background = await dialog.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const color = await appPage.evaluate(toRgb, await amount.evaluate((el) => getComputedStyle(el).color));
+    const background = await appPage.evaluate(
+      toRgb,
+      await dialog.evaluate((el) => getComputedStyle(el).backgroundColor)
+    );
 
     // O fundo escureceu de fato…
     expect(luminance(background), `fundo do diálogo no escuro: ${background}`).toBeLessThan(0.1);
@@ -406,6 +409,23 @@ test.describe("troca e devolução de item", () => {
 });
 
 // ─── Contraste (WCAG 2.1) ───────────────────────────────────────────────
+
+/**
+ * O Tailwind 4 define a paleta em `oklch(...)`, e `getComputedStyle` devolve a cor
+ * nesse espaço. `luminance` lê três números como RGB, então a cor é convertida
+ * pelo próprio navegador: pinta 1 pixel num canvas e lê o RGB de volta.
+ * Roda dentro da página (`page.evaluate(toRgb, cor)`), por isso não usa nada de fora.
+ */
+function toRgb(color: string): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return color;
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+  return `rgb(${r}, ${g}, ${b})`;
+}
 
 function luminance(rgb: string): number {
   const [r, g, b] = (rgb.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number).map((c) => {
