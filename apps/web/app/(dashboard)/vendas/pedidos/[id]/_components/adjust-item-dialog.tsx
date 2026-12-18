@@ -66,7 +66,7 @@ export function AdjustItemDialog({ open, onOpenChange, order, item, initialMode 
               className={cn(
                 "flex min-w-0 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors sm:text-sm",
                 mode === value
-                  ? "bg-background text-foreground shadow-sm"
+                  ? "bg-background text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >

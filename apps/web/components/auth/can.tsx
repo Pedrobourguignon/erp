@@ -60,7 +60,7 @@ export function Can({
   return (
     <Tooltip content={DENIED_MESSAGE}>
       <span
-        className="inline-flex cursor-not-allowed opacity-50 [&>*]:pointer-events-none"
+        className="inline-flex cursor-not-allowed opacity-50 *:pointer-events-none"
         aria-disabled="true"
         data-testid="permission-disabled"
       >

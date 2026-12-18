@@ -64,9 +64,9 @@ export function ProductGeneralCard({ product }: ProductGeneralCardProps) {
         <div className="min-w-0 space-y-1 sm:col-span-2 lg:col-span-3">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Descrição</p>
           {/* The description is allowed to grow — it has the full width of the
-              card and its own line breaks. `break-words` is what keeps a single
+              card and its own line breaks. `wrap-break-word` is what keeps a single
               unbroken 2000-character string inside the card anyway. */}
-          <p className="whitespace-pre-wrap break-words text-sm font-medium">
+          <p className="whitespace-pre-wrap wrap-break-word text-sm font-medium">
             {product.description || "—"}
           </p>
         </div>

@@ -70,7 +70,7 @@ export default function LoginPage() {
       <div className="grain-texture pointer-events-none absolute inset-0" />
 
       <div className="relative z-10 w-full max-w-[420px] animate-scale-in">
-        <Card className="glass border-white/10 shadow-float backdrop-blur-xl bg-white/[0.03]">
+        <Card className="glass border-white/10 shadow-float backdrop-blur-xl bg-white/3">
           <CardHeader className="space-y-2 text-center pb-2">
             <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent animate-pulse-glow">
               <span className="text-2xl font-bold text-white font-heading">
@@ -105,7 +105,7 @@ export default function LoginPage() {
                   id="email"
                   type="email"
                   placeholder="seu@email.com"
-                  className="h-11 bg-white/[0.06] border-white/10 text-white placeholder:text-white/30 focus-visible:ring-accent/50 focus-visible:border-accent/30"
+                  className="h-11 bg-white/6 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-accent/50 focus-visible:border-accent/30"
                   {...register("email")}
                 />
                 {errors.email ? <p className="text-sm text-red-400">{errors.email.message}</p> : null}
@@ -122,7 +122,7 @@ export default function LoginPage() {
                   id="password"
                   type="password"
                   placeholder="••••••••"
-                  className="h-11 bg-white/[0.06] border-white/10 text-white placeholder:text-white/30 focus-visible:ring-accent/50 focus-visible:border-accent/30"
+                  className="h-11 bg-white/6 border-white/10 text-white placeholder:text-white/30 focus-visible:ring-accent/50 focus-visible:border-accent/30"
                   {...register("password")}
                 />
                 {errors.password ? <p className="text-sm text-red-400">

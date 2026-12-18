@@ -75,7 +75,7 @@ export function EditorCanvas({ draft, selectedId, variables, zoom, dispatch }: E
           heightMm={draft.labelHeightMm}
           elements={draft.elements}
           variables={variables}
-          className="bg-[linear-gradient(to_right,rgba(0,0,0,0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgba(0,0,0,0.04)_1px,transparent_1px)] bg-[size:1mm_1mm]"
+          className="bg-[linear-gradient(to_right,rgba(0,0,0,0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgba(0,0,0,0.04)_1px,transparent_1px)] bg-size-[1mm_1mm]"
         />
       </div>
       {draft.elements.map((el) => {
@@ -92,7 +92,7 @@ export function EditorCanvas({ draft, selectedId, variables, zoom, dispatch }: E
             onPointerUp={end}
             onFocus={() => dispatch({ type: "select", id: el.id })}
             className={cn(
-              "absolute cursor-move touch-none outline-none",
+              "absolute cursor-move touch-none outline-hidden",
               selected ? "ring-2 ring-blue-600" : "hover:ring-1 hover:ring-blue-600/60 focus-visible:ring-2 focus-visible:ring-blue-600",
             )}
             style={{ left: el.x * pxPerMm, top: el.y * pxPerMm, width: el.w * pxPerMm, height: Math.max(el.h * pxPerMm, 4) }}
@@ -102,7 +102,7 @@ export function EditorCanvas({ draft, selectedId, variables, zoom, dispatch }: E
                 onPointerDown={(e) => start(e, "resize", el.id)}
                 onPointerMove={move}
                 onPointerUp={end}
-                className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-se-resize rounded-sm border border-white bg-blue-600 shadow"
+                className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-se-resize rounded-sm border border-white bg-blue-600 shadow-sm"
               /> : null}
           </div>
         );

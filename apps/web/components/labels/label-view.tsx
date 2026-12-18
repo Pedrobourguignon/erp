@@ -38,7 +38,7 @@ function ElementView({ el, variables }: { el: LabelElement; variables: LabelVari
       <div
         data-element-id={el.id}
         className={cn(
-          "absolute overflow-hidden whitespace-pre-wrap break-words text-black",
+          "absolute overflow-hidden whitespace-pre-wrap wrap-break-word text-black",
           ALIGN[el.align],
           el.bold && "font-bold",
           el.italic && "italic",

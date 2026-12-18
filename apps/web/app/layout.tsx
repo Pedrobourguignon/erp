@@ -6,7 +6,9 @@ import { Providers } from "./providers";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-sans",
+  // `--font-sans` é o token do Tailwind 4 (@theme); o next/font usa outro nome para
+  // o tema poder apontar para ele sem referência circular.
+  variable: "--font-jakarta",
   display: "swap",
 });
 

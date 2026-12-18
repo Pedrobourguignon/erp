@@ -96,7 +96,7 @@ export function NewTemplateDialog({ open, onOpenChange, loading = false, onSubmi
                     aria-checked={presetId === p.id}
                     onClick={() => setValue("presetId", p.id, { shouldValidate: true })}
                     className={cn(
-                      "relative rounded-md border p-3 pr-9 text-left transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "relative rounded-md border p-3 pr-9 text-left transition-colors hover:bg-muted/60 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                       presetId === p.id && "border-primary bg-primary/10 ring-2 ring-primary hover:bg-primary/10",
                     )}
                   >

@@ -67,7 +67,7 @@ export function ContentField({ id, value, onChange }: ContentFieldProps) {
         maxLength={500}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         aria-invalid={unknown !== null}
         aria-describedby={unknown ? `${id}-erro` : undefined}
       />

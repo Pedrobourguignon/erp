@@ -5,28 +5,28 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-lg text-sm font-medium ring-offset-background transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]",
+  "inline-flex items-center justify-center whitespace-nowrap rounded-lg text-sm font-medium ring-offset-background transition-all duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90 hover:shadow-md hover:shadow-primary/25",
+          "bg-primary text-primary-foreground shadow-xs shadow-primary/20 hover:bg-primary/90 hover:shadow-md hover:shadow-primary/25",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-sm shadow-destructive/20 hover:bg-destructive/90 hover:shadow-md hover:shadow-destructive/25",
+          "bg-destructive text-destructive-foreground shadow-xs shadow-destructive/20 hover:bg-destructive/90 hover:shadow-md hover:shadow-destructive/25",
         outline:
-          "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground hover:border-accent/30",
+          "border border-input bg-background shadow-xs hover:bg-accent hover:text-accent-foreground hover:border-accent/30",
         secondary:
-          "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80 hover:border hover:border-input",
+          "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80 hover:border hover:border-input",
         ghost:
           "hover:bg-accent/10 hover:text-accent-foreground",
         link:
           "text-primary underline-offset-4 hover:underline",
         success:
-          "bg-success text-success-foreground shadow-sm shadow-success/20 hover:bg-success/90 hover:shadow-md hover:shadow-success/25",
+          "bg-success text-success-foreground shadow-xs shadow-success/20 hover:bg-success/90 hover:shadow-md hover:shadow-success/25",
         warning:
-          "bg-warning text-warning-foreground shadow-sm shadow-warning/20 hover:bg-warning/90 hover:shadow-md hover:shadow-warning/25",
+          "bg-warning text-warning-foreground shadow-xs shadow-warning/20 hover:bg-warning/90 hover:shadow-md hover:shadow-warning/25",
         cancel:
-          "border border-input bg-background shadow-sm  hover:text-destructive hover:border-destructive"
+          "border border-input bg-background shadow-xs  hover:text-destructive hover:border-destructive"
       },
 
       action: {

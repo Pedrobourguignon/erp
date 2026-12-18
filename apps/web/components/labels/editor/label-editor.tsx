@@ -114,7 +114,7 @@ export function LabelEditor({ template }: LabelEditorProps) {
         <Card className="flex min-w-0 flex-col items-center gap-4 bg-muted/40 p-4">
           <PreviewProductPicker onProduct={onProduct} />
           {/* mx-auto centres a label that fits and keeps the start reachable when it does not. */}
-          <div className="flex w-full overflow-auto p-4 [&>*]:mx-auto">
+          <div className="flex w-full overflow-auto p-4 *:mx-auto">
             <EditorCanvas draft={state.draft} selectedId={state.selectedId} variables={variables} zoom={zoom} dispatch={dispatch} />
           </div>
           <p className="text-center text-xs text-muted-foreground">

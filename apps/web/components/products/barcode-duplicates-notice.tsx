@@ -40,7 +40,7 @@ export function BarcodeDuplicatesNotice() {
               <ul className="mt-1 space-y-0.5">
                 {group.owners.map((owner) => (
                   <li key={`${owner.productId}-${owner.variantId ?? ""}`} className="min-w-0">
-                    <Link href={`/estoque/produtos/${owner.productId}`} className="break-words underline underline-offset-2 hover:no-underline">
+                    <Link href={`/estoque/produtos/${owner.productId}`} className="wrap-break-word underline underline-offset-2 hover:no-underline">
                       {owner.name}
                     </Link>
                     <span className="text-xs opacity-75"> · {owner.sku}</span>

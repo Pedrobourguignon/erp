@@ -41,7 +41,7 @@ export function HistoryTab({
                 idx === history.length - 1 && "pb-0"
               )}
             >
-              <div className="absolute -left-[31px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-primary bg-background" />
+              <div className="absolute left-[-31px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-primary bg-background" />
 
               <div>
                 <div className="flex flex-wrap items-center gap-2">

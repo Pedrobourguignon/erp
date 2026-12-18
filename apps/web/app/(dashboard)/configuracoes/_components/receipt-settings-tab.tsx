@@ -123,7 +123,7 @@ export function ReceiptSettingsTab() {
               maxLength={RECEIPT_FOOTER_MAX_LENGTH}
               placeholder="Ex.: Trocas em até 30 dias, com este recibo e a etiqueta no produto."
               aria-invalid={Boolean(footerError)}
-              className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" />
+              className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" />
             {footerError ? <p className="text-xs text-destructive">{footerError}</p> : (
               <p className="text-xs text-muted-foreground">Aparece no fim de todo recibo. Deixe vazio para não imprimir.</p>
             )}

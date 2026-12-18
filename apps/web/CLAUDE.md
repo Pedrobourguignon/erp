@@ -169,7 +169,7 @@ full through a tooltip. Never both cut and lost.**
   tooltip only reachable by mouse means keyboard users simply lose the data
   (WCAG 1.4.13).
 - **A block that is allowed to grow does not need clipping — it needs
-  `break-words`.** A description with the full width of a card wraps by itself;
+  `wrap-break-word`** (`break-words` no Tailwind 3). A description with the full width of a card wraps by itself;
   what escapes it is a single unbroken 2000-character string.
 - **Text with spaces wraps and never overflows: it is the unbroken word that
   breaks the layout** — a SKU, a barcode, a URL, an e-mail, a name typed with no
