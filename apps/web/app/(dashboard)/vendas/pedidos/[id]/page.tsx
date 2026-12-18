@@ -165,6 +165,7 @@ export default function OrderDetailPage() {
         <ItemsTab
           order={order}
           discount={orderDiscount}
+          cashback={Number(order.cashbackRedeemed ?? 0)}
           shippingCost={shippingCost}
           totalAmount={Number(order.totalAmount)}
         />

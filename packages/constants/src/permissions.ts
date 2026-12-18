@@ -90,6 +90,11 @@ export const PERMISSIONS = [
   'labels:read',
   'labels:print',
   'labels:manage',
+  // Cashback (módulo contratado): quem vende vê o saldo e resgata; as regras
+  // são dinheiro da loja e ficam com o dono e o administrador.
+  'cashback:read',
+  'cashback:redeem',
+  'cashback:manage',
 ] as const;
 
 export type PermissionName = (typeof PERMISSIONS)[number];
@@ -152,6 +157,9 @@ export const PERMISSION_DESCRIPTIONS: Record<PermissionName, string> = {
   'labels:read': 'Ver modelos de etiqueta',
   'labels:print': 'Imprimir etiquetas de produtos',
   'labels:manage': 'Criar e editar modelos de etiqueta',
+  'cashback:read': 'Ver o cashback dos clientes',
+  'cashback:redeem': 'Usar o cashback do cliente na venda',
+  'cashback:manage': 'Configurar as regras do cashback',
 };
 
 export interface PermissionParts {
@@ -213,6 +221,7 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
     description: 'Gerente – acesso à maioria dos módulos',
     grants: (p) =>
       p.resource !== 'audit' &&
+      !(p.resource === 'cashback' && p.action === 'manage') &&
       (!['users', 'settings'].includes(p.resource) || p.action === 'read'),
   },
   {
@@ -227,6 +236,7 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       if (p.resource === 'payment-conditions') return p.action === 'read';
       if (p.resource === 'cash-registers') return p.action === 'read-session';
       if (p.resource === 'labels') return ['read', 'print'].includes(p.action);
+      if (p.resource === 'cashback') return ['read', 'redeem'].includes(p.action);
       return false;
     },
   },
@@ -252,6 +262,7 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
         return p.action === 'read';
       if (['payment-methods', 'payment-conditions'].includes(p.resource)) return true;
       if (p.resource === 'cash-registers') return true;
+      if (p.resource === 'cashback') return p.action === 'read';
       return false;
     },
   },

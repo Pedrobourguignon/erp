@@ -4,6 +4,7 @@ import type {
   ReceiptFormat,
   ReceiptHeader,
   SaleReceipt,
+  SaleReceiptCashback,
 } from '@erp/shared-types';
 import { formatDocument, onlyDigits, splitInstallments } from '@erp/validators';
 import { subtractMoney, toMoney, type MoneyLike } from '../../../common/utils/money.util';
@@ -136,7 +137,11 @@ function headerOf(order: ReceiptOrder, context: ReceiptContext): ReceiptHeader {
   };
 }
 
-export function buildSaleReceipt(order: ReceiptOrder, context: ReceiptContext): SaleReceipt {
+export function buildSaleReceipt(
+  order: ReceiptOrder,
+  context: ReceiptContext,
+  cashback: SaleReceiptCashback | null = null,
+): SaleReceipt {
   return {
     ...headerOf(order, context),
     kind: 'SALE',
@@ -155,6 +160,7 @@ export function buildSaleReceipt(order: ReceiptOrder, context: ReceiptContext): 
     discount: toMoney(order.discount),
     shippingCost: toMoney(order.shippingCost),
     total: toMoney(order.totalAmount),
+    cashback,
     payments: order.payments.map((payment) => {
       const amount = toMoney(payment.amount);
       const tendered = payment.amountTendered === null ? null : toMoney(payment.amountTendered);

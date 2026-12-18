@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 import { ElementProperties } from './element-properties';
 
-const text: LabelElement = { id: 'a', type: 'text', x: 2, y: 2, w: 20, h: 5, content: 'Por {{preco}}', fontSize: 8, bold: false, align: 'left', maxLines: 1 };
+const text: LabelElement = { id: 'a', type: 'text', x: 2, y: 2, w: 20, h: 5, content: 'Por {{preco}}', fontSize: 8, bold: false, align: 'left' };
 
 describe('ElementProperties', () => {
   it('edits the text of the element', () => {
@@ -19,9 +19,18 @@ describe('ElementProperties', () => {
     const dispatch = vi.fn();
     render(<ElementProperties element={text} dispatch={dispatch} />);
     await userEvent.click(screen.getByRole('button', { name: 'Negrito' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Centralizar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Centralizar texto' }));
     expect(dispatch).toHaveBeenCalledWith({ type: 'update', id: 'a', patch: { bold: true } });
     expect(dispatch).toHaveBeenCalledWith({ type: 'update', id: 'a', patch: { align: 'center' } });
+  });
+
+  it('centers any element on the label, on each axis', async () => {
+    const dispatch = vi.fn();
+    render(<ElementProperties element={{ id: 'q', type: 'qrcode', x: 1, y: 1, w: 10, h: 10, content: '{{sku}}' }} dispatch={dispatch} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Centralizar na horizontal' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Centralizar na vertical' }));
+    expect(dispatch).toHaveBeenNthCalledWith(1, { type: 'center', id: 'q', axis: 'horizontal' });
+    expect(dispatch).toHaveBeenNthCalledWith(2, { type: 'center', id: 'q', axis: 'vertical' });
   });
 
   it('moves the element by typing millimetres, accepting a comma', () => {

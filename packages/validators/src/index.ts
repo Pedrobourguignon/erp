@@ -95,3 +95,4 @@ export * from './card-receivables';
 export * from './label-variables';
 export * from './label-template';
 export * from './label-presets';
+export * from './cashback';

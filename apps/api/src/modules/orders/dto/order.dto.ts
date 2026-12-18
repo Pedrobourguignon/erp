@@ -120,6 +120,13 @@ export class CreateOrderDto {
   @Min(0)
   discount?: number;
 
+  /** Cashback do cliente usado nesta venda: abate o total, não é pagamento. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 }, { message: 'O cashback precisa ser um valor em reais' })
+  @Min(0, { message: 'O cashback não pode ser negativo' })
+  cashback?: number;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsNumber()

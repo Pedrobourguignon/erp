@@ -147,6 +147,42 @@ export class CustomersService {
   }
 
   /**
+   * Nome e contato de uma lista de clientes, para os outros módulos (cashback).
+   * Cliente excluído não volta; `search` filtra como na tela de clientes.
+   */
+  async findContactsByIds(
+    tenantId: string,
+    ids: string[],
+    search?: string,
+  ): Promise<{ id: string; name: string; document: string | null; phone: string | null }[]> {
+    if (ids.length === 0) {return [];}
+    const term = search?.trim();
+    const digits = onlyDigits(term);
+    return this.prisma.customer.findMany({
+      where: {
+        tenantId,
+        deletedAt: null,
+        id: { in: ids },
+        ...(term
+          ? {
+              OR: [
+                { name: { contains: term, mode: 'insensitive' } },
+                { tradeName: { contains: term, mode: 'insensitive' } },
+                { email: { contains: term, mode: 'insensitive' } },
+                // Documento e telefone são gravados sem máscara ou como vieram.
+                ...(digits
+                  ? [{ document: { contains: digits } }, { phone: { contains: digits } }]
+                  : []),
+                { phone: { contains: term } },
+              ],
+            }
+          : {}),
+      },
+      select: { id: true, name: true, document: true, phone: true },
+    });
+  }
+
+  /**
    * Get a single customer by ID with addresses and recent interactions.
    */
   async findById(tenantId: string, id: string) {

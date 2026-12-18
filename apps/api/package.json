@@ -17,6 +17,7 @@
     "db:migrate:prod": "prisma migrate deploy --schema=src/database/prisma/schema.prisma",
     "db:seed": "ts-node src/database/prisma/seed.ts",
     "tenant:create": "ts-node src/database/onboarding/onboard-tenant.cli.ts",
+    "tenant:modules": "ts-node src/database/onboarding/tenant-modules.cli.ts",
     "products:import": "ts-node src/database/import/import-products.cli.ts",
     "db:studio": "prisma studio --schema=src/database/prisma/schema.prisma",
     "clean": "rm -rf dist",

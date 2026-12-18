@@ -18,6 +18,8 @@ import {
 } from '@erp/validators';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { CashbackService } from '../cashback/cashback.service';
+import { claimOrder } from './claim-order';
 import { isImmediatePayment } from '../../common/constants/payment.constants';
 import {
   CreateOrderDto,
@@ -38,7 +40,20 @@ import {
   OrderCancelledEvent,
   OrderCounterSaleEvent,
 } from '../../events/event-types';
-import { formatBRL, toCents } from '../../common/utils/money.util';
+import { formatBRL, subtractMoney, toCents } from '../../common/utils/money.util';
+
+/**
+ * Duas vendas no mesmo instante pegam o mesmo número e o banco recusa a segunda.
+ * Nada foi gravado, mas ela não é refeita sozinha: pode ser o mesmo clique duas vezes.
+ */
+function explainSimultaneousSale(error: unknown): never {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+    throw new ConflictException(
+      'Outra venda foi registrada no mesmo instante. Confira a lista de pedidos e tente de novo.',
+    );
+  }
+  throw error;
+}
 
 @Injectable()
 export class OrdersService {
@@ -48,6 +63,7 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly eventEmitter: EventEmitter2,
     private readonly audit: AuditService,
+    private readonly cashback: CashbackService,
   ) {}
 
   /**
@@ -378,8 +394,19 @@ export class OrdersService {
       await this.validateStockForConfirmation(tenantId, itemsData);
     }
 
+    // Cashback abate o total como um desconto: a venda só recebe o que entra no caixa.
+    const productsTotal = subtractMoney(subtotal, orderDiscount);
+    const cashbackRedeemed = roundMoney(dto.cashback ?? 0);
+    if (cashbackRedeemed > 0) {
+      await this.cashback.assertRedeemable(tenantId, {
+        customerId: dto.customerId,
+        amount: cashbackRedeemed,
+        productsTotal,
+      });
+    }
+
     // Validate payments if provided
-    const finalTotal = Math.max(totalAmount, 0);
+    const finalTotal = Math.max(subtractMoney(totalAmount, cashbackRedeemed), 0);
     const payments = dto.payments ?? [];
 
     if (payments.length > 0) {
@@ -478,6 +505,7 @@ export class OrdersService {
           sellerId: dto.sellerId ?? userId,
           subtotal,
           discount: orderDiscount,
+          cashbackRedeemed,
           shippingCost: isCounterSale ? 0 : shippingCost,
           totalAmount: finalTotal,
           shippingMethod: isCounterSale ? null : dto.shippingMethod,
@@ -521,8 +549,19 @@ export class OrdersService {
         });
       }
 
+      const sale = { tenantId, userId, customerId: created.customerId, orderId: created.id, orderNumber };
+      if (cashbackRedeemed > 0) {await this.cashback.redeem(tx, sale, cashbackRedeemed);}
+      // No balcão a venda já nasce concluída; o pedido gera na entrega.
+      if (isCounterSale) {
+        await this.cashback.earn(
+          tx,
+          { ...sale, createdAt: created.createdAt },
+          subtractMoney(productsTotal, cashbackRedeemed),
+        );
+      }
+
       return created;
-    });
+    }).catch(explainSimultaneousSale);
 
     if (isCounterSale) {
       // Counter sale: deduct stock directly and create receivable via event
@@ -551,7 +590,8 @@ export class OrdersService {
     }
 
     const discountNote =
-      Number(order.discount) > 0 ? `, com desconto de ${formatBRL(Number(order.discount))}` : '';
+      (Number(order.discount) > 0 ? `, com desconto de ${formatBRL(Number(order.discount))}` : '') +
+      (cashbackRedeemed > 0 ? `, com ${formatBRL(cashbackRedeemed)} de cashback` : '');
     await this.audit.record({
       tenantId,
       userId,
@@ -622,6 +662,7 @@ export class OrdersService {
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      await claimOrder(tx, tenantId, order);
       const updatedOrder = await tx.order.update({
         where: { id },
         data: {
@@ -643,6 +684,15 @@ export class OrdersService {
           changedBy: userId,
         },
       });
+
+      // Pedido de marketplace não entra: o cashback é da venda da loja.
+      if (newStatus === 'DELIVERED' && order.origin === 'MANUAL') {
+        await this.cashback.earn(
+          tx,
+          { ...saleOf(order, userId), createdAt: order.createdAt },
+          subtractMoney(subtractMoney(order.subtotal, order.discount), order.cashbackRedeemed),
+        );
+      }
 
       return updatedOrder;
     });
@@ -716,6 +766,7 @@ export class OrdersService {
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      await claimOrder(tx, tenantId, order);
       const updatedOrder = await tx.order.update({
         where: { id },
         data: {
@@ -738,6 +789,7 @@ export class OrdersService {
           changedBy: userId,
         },
       });
+      await this.cashback.undoSale(tx, saleOf(order, userId));
 
       return updatedOrder;
     });
@@ -924,3 +976,15 @@ function assertTenderedAmount(
   }
 }
 
+function saleOf(
+  order: { id: string; tenantId: string; orderNumber: string; customerId: string | null },
+  userId: string,
+) {
+  return {
+    tenantId: order.tenantId,
+    userId,
+    customerId: order.customerId,
+    orderId: order.id,
+    orderNumber: order.orderNumber,
+  };
+}

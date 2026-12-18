@@ -111,6 +111,8 @@ export interface Order {
   // Amounts
   subtotal?: number;
   discount?: number;
+  /** Cashback usado nesta venda, já abatido do total. */
+  cashbackRedeemed?: number;
   shippingCost?: number;
   totalAmount: number;
 
@@ -189,6 +191,8 @@ export interface OrderItemAdjustmentResult {
   settled: boolean;
   subtotal: number;
   discount: number;
+  /** Cashback usado na venda que voltou para o saldo do cliente. */
+  restoredCashback: number;
   totalAmount: number;
   status: OrderStatus;
 }
@@ -355,6 +359,8 @@ export interface SaleReceipt extends ReceiptHeader {
   shippingCost: number;
   total: number;
   payments: SaleReceiptPayment[];
+  /** null quando a venda não usou nem gerou cashback. */
+  cashback: SaleReceiptCashback | null;
 }
 
 export interface ExchangeReceiptItem {
@@ -513,4 +519,74 @@ export interface LabelQueueEntryResponse {
   variantId: string | null;
   quantity: number;
   createdAt: string;
+}
+
+// ─── Cashback (módulo contratado) ──────────────────────────────────────
+
+export interface CashbackSettings {
+  /** false = nunca gravado; os valores são só sugestão. */
+  configured: boolean;
+  isActive: boolean;
+  percentage: number;
+  /** Prazo de devolução, em dias: o crédito só libera depois dele. */
+  releaseDays: number;
+  /** Dias para usar, contados da liberação. */
+  validityDays: number;
+  minPurchaseAmount: number;
+  minPayableAmount: number;
+  /** null = sem teto. */
+  maxRedeemPercentage: number | null;
+}
+
+export interface CashbackCustomerContact {
+  id: string;
+  name: string;
+  document: string | null;
+  phone: string | null;
+}
+
+export interface CashbackBalanceInfo {
+  available: number;
+  /** Ainda no prazo de devolução. */
+  pending: number;
+  nextExpirationAt: string | null;
+  nextExpirationAmount: number;
+  nextReleaseAt: string | null;
+}
+
+export interface CashbackBalanceRow extends CashbackBalanceInfo {
+  customer: CashbackCustomerContact;
+}
+
+/** Soma de todos os clientes da busca, não só da página. */
+export interface CashbackTotals {
+  available: number;
+  pending: number;
+}
+
+export interface CashbackCustomerSummary extends CashbackBalanceRow {
+  rules: Pick<CashbackSettings, 'minPayableAmount' | 'maxRedeemPercentage'>;
+}
+
+export type CashbackMovementType = 'EARNED' | 'REDEEMED' | 'RESTORED' | 'REVOKED';
+
+export interface CashbackStatementEntry {
+  id: string;
+  type: CashbackMovementType;
+  amount: number;
+  orderId: string;
+  orderNumber: string;
+  createdAt: string;
+  /** Quanto ainda resta do crédito deste lançamento. */
+  creditLeft: number;
+  availableAt: string;
+  expiresAt: string;
+}
+
+export interface SaleReceiptCashback {
+  redeemed: number;
+  earned: number;
+  /** Só quando a venda gerou cashback. */
+  availableAt: string | null;
+  expiresAt: string | null;
 }

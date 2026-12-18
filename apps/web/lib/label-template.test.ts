@@ -34,7 +34,7 @@ function pimaco65(overrides: Partial<LabelTemplateInput> = {}): LabelTemplateInp
     gapXMm: 2.5,
     gapYMm: 0,
     elements: [
-      { id: 'a', type: 'text', x: 1, y: 1, w: 36, h: 6, content: '{{nome}}', fontSize: 7, bold: true, align: 'left', maxLines: 2 },
+      { id: 'a', type: 'text', x: 1, y: 1, w: 36, h: 6, content: '{{nome}}', fontSize: 7, bold: true, align: 'left' },
       { id: 'b', type: 'barcode', x: 1, y: 8, w: 36, h: 12, source: 'ean', showText: true },
     ],
     ...overrides,
@@ -85,6 +85,13 @@ describe('labelTemplateSchema', () => {
     const elements = starterLabelElements(preset.layout.labelWidthMm, preset.layout.labelHeightMm);
     const result = labelTemplateSchema.safeParse({ name: preset.name, ...preset.layout, elements });
     expect(result.error?.issues ?? []).toEqual([]);
+  });
+});
+
+describe('tag preset', () => {
+  it('50 × 75 mm in 2 columns is a 105 mm roll with the labels side by side, no gap', () => {
+    const layout = LABEL_PRESETS.find((p) => p.id === 'roll-50x75-2')?.layout;
+    expect(layout).toMatchObject({ media: 'ROLL', labelWidthMm: 50, labelHeightMm: 75, columns: 2, gapXMm: 0, marginLeftMm: 2.5, pageWidthMm: 105, pageHeightMm: 75 });
   });
 });
 

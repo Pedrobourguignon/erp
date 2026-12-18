@@ -32,6 +32,8 @@ export type AdjustableItem = {
 export type AdjustableOrder = {
   subtotal?: MoneyLike;
   discount?: MoneyLike;
+  /** Cashback usado na venda, já abatido do total. */
+  cashbackRedeemed?: MoneyLike;
   receivables?: { amount: MoneyLike; paidAmount?: MoneyLike; status: string }[];
 };
 
@@ -43,6 +45,8 @@ export type AdjustmentPreview = {
   abated: number;
   /** O que sai do caixa/conta como reembolso. */
   refund: number;
+  /** Cashback usado que volta para o saldo do cliente, nunca em dinheiro. */
+  restoredCashback: number;
 };
 
 /** O que o cliente ainda deve neste pedido — a API abate isso antes de reembolsar. */
@@ -92,7 +96,11 @@ export function previewAdjustment(input: {
       discount: Number(item.discount ?? 0),
     },
     quantity,
-    order: { subtotal: Number(order.subtotal ?? 0), discount: Number(order.discount ?? 0) },
+    order: {
+      subtotal: Number(order.subtotal ?? 0),
+      discount: Number(order.discount ?? 0),
+      cashback: Number(order.cashbackRedeemed ?? 0),
+    },
     replacement,
   });
 
@@ -103,6 +111,7 @@ export function previewAdjustment(input: {
     charge: Math.max(math.difference, 0),
     abated,
     refund: roundMoney(owed - abated),
+    restoredCashback: math.restoredCashback,
   };
 }
 
@@ -202,9 +211,20 @@ export function toAdjustmentRequest(
 }
 
 /** Toast de sucesso: diz se o dinheiro já passou ou se ficou um título em aberto. */
-export function adjustmentSuccessMessage(
-  result: Pick<OrderItemAdjustmentResult, "type" | "difference" | "refundAmount" | "abatedAmount" | "settled">
-): string {
+export function adjustmentSuccessMessage(result: AdjustmentOutcome): string {
+  const message = settlementMessage(result);
+  return result.restoredCashback
+    ? `${message} ${formatCurrency(result.restoredCashback)} de cashback voltaram ao saldo do cliente.`
+    : message;
+}
+
+type AdjustmentOutcome = Pick<
+  OrderItemAdjustmentResult,
+  "type" | "difference" | "refundAmount" | "abatedAmount" | "settled"
+> &
+  Partial<Pick<OrderItemAdjustmentResult, "restoredCashback">>;
+
+function settlementMessage(result: AdjustmentOutcome): string {
   const done = result.type === "EXCHANGE" ? "Troca registrada." : "Devolução registrada.";
   const { difference, refundAmount, abatedAmount, settled } = result;
 

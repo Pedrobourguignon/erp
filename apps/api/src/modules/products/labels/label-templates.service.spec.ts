@@ -87,7 +87,7 @@ describe('LabelTemplatesService', () => {
 
     it('refuses an unknown variable', async () => {
       const payload = buildLabelTemplatePayload({
-        elements: [{ id: 'a', type: 'text', x: 1, y: 1, w: 10, h: 5, content: '{{custo}}', fontSize: 8, bold: false, align: 'left', maxLines: 1 }],
+        elements: [{ id: 'a', type: 'text', x: 1, y: 1, w: 10, h: 5, content: '{{custo}}', fontSize: 8, bold: false, align: 'left' }],
       });
       await expect(service.create(TENANT, payload)).rejects.toThrow('Variável desconhecida: {{custo}}');
     });

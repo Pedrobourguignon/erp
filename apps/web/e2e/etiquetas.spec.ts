@@ -214,8 +214,8 @@ test.describe("Etiquetas de produto", () => {
       installments: 3,
       minInstallmentCents: 1000,
       elements: [
-        { id: "n", type: "text", x: 1, y: 1, w: 37, h: 5, content: "{{nome}}", fontSize: 7, bold: false, align: "left", maxLines: 1 },
-        { id: "p", type: "text", x: 1, y: 8, w: 37, h: 5, content: "ou {{parcelado}}", fontSize: 8, bold: false, align: "left", maxLines: 1 },
+        { id: "n", type: "text", x: 1, y: 1, w: 37, h: 5, content: "{{nome}}", fontSize: 7, bold: false, align: "left" },
+        { id: "p", type: "text", x: 1, y: 8, w: 37, h: 5, content: "ou {{parcelado}}", fontSize: 8, bold: false, align: "left" },
       ],
     });
 
@@ -228,6 +228,42 @@ test.describe("Etiquetas de produto", () => {
       await expect(preview.getByText(/ou 2x de R\$\s14,95/)).toBeVisible();
       // R$ 15,00 não dá 2 parcelas de R$ 10: a meia sai sem parcelado.
       await expect(preview.getByText(/ou \d+x/)).toHaveCount(1);
+    } finally {
+      await apiClient.delete(`/labels/templates/${template.id}`);
+    }
+  });
+
+  test("ET-10: calibrar conserta o espaço do modelo e desloca a próxima impressão", async ({ appPage, apiClient }) => {
+    const category = await createCategory(apiClient, `E2E Calibrar ${stamp()}`);
+    const product = await createProduct(apiClient, category.id);
+    const tag = LABEL_PRESETS.find((p) => p.id === "roll-50x75-2")!;
+    const template = await createTemplate(apiClient, {
+      ...tag.layout, gapXMm: 2, marginLeftMm: 1.5, elements: starterLabelElements(50, 75), categoryIds: [category.id],
+    });
+
+    try {
+      await capturePrints(appPage);
+      await appPage.goto(`/estoque/etiquetas/imprimir?produtos=${product.id}`);
+      await appPage.getByRole("button", { name: "Calibrar impressora" }).click();
+      const dialog = appPage.getByRole("dialog", { name: "Calibrar impressora" });
+      await expect(dialog.getByText("105 × 75 mm")).toBeVisible();
+
+      await dialog.getByRole("button", { name: "Imprimir régua" }).click();
+      const [ruler] = await printed(appPage, 1);
+      expect(ruler.text).toContain("Etiqueta 2");
+      expect(ruler.text).toContain("105");
+      expect(ruler.head).toContain("size: 105mm 75mm");
+
+      await dialog.getByLabel("Número na borda esquerda da etiqueta 1").fill("4");
+      await dialog.getByLabel("Número na borda esquerda da etiqueta 2").fill("54");
+      await dialog.getByRole("button", { name: "Calibrar" }).click();
+      await expect(dialog.getByText(/espaço entre as colunas do rolo é 0 mm, e o modelo diz 2 mm/)).toBeVisible();
+      await dialog.getByRole("button", { name: "Corrigir o modelo" }).click();
+      await expect(dialog).toBeHidden();
+
+      const saved = await apiClient.get(`/labels/templates/${template.id}`);
+      expect((saved.body as { data: object }).data).toMatchObject({ gapXMm: 0, marginLeftMm: 2.5, pageWidthMm: 105 });
+      await expect(appPage.getByLabel("Ajuste → (mm)")).toHaveValue("1.5");
     } finally {
       await apiClient.delete(`/labels/templates/${template.id}`);
     }

@@ -17,6 +17,8 @@ interface ItemsTabProps {
   order: OrderDetail;
   /** Order-level values, so the footer matches what the API charged. */
   discount: number;
+  /** Cashback usado; a linha só existe quando houve. */
+  cashback: number;
   shippingCost: number;
   totalAmount: number;
 }
@@ -24,6 +26,7 @@ interface ItemsTabProps {
 export function ItemsTab({
   order,
   discount,
+  cashback,
   shippingCost,
   totalAmount,
 }: ItemsTabProps) {
@@ -139,6 +142,17 @@ export function ItemsTab({
                   </td>
                   <td className="px-4 py-2 text-right text-destructive">
                     -{formatCurrency(discount)}
+                  </td>
+                  <td />
+                </tr>
+              )}
+              {cashback > 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-2 text-right">
+                    Cashback usado
+                  </td>
+                  <td className="px-4 py-2 text-right text-destructive">
+                    -{formatCurrency(cashback)}
                   </td>
                   <td />
                 </tr>

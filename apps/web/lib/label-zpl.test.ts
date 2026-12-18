@@ -26,7 +26,7 @@ function zplOf(elements: LabelElement[], data: LabelVariables[], options: Partia
 }
 
 const text = (over: Partial<Extract<LabelElement, { type: 'text' }>> = {}): LabelElement => ({
-  id: 't', type: 'text', x: 2, y: 1, w: 36, h: 6, content: '{{nome}}', fontSize: 10, bold: false, align: 'left', maxLines: 1, ...over,
+  id: 't', type: 'text', x: 2, y: 1, w: 36, h: 6, content: '{{nome}}', fontSize: 10, bold: false, align: 'left', ...over,
 });
 
 describe('mmToDots', () => {
@@ -47,12 +47,17 @@ describe('groupToZpl', () => {
   });
 
   it('places a text at the label slot, with the font height of its points and its alignment', () => {
-    const zpl = zplOf([text({ align: 'center', maxLines: 2 })], [vars({ nome: 'Camiseta' })]);
+    const zpl = zplOf([text({ align: 'center', h: 8.5 })], [vars({ nome: 'Camiseta' })]);
     // slot x = 1,5 mm (margem) + 2 mm (elemento) = 3,5 mm
     expect(zpl).toContain(`^FO${mmToDots(3.5, 203)},${mmToDots(1, 203)}`);
     expect(zpl).toContain(`^A0N,${mmToDots(10 * 25.4 / 72, 203)}`);
     expect(zpl).toContain(`^FB${mmToDots(36, 203)},2,0,C,0`);
     expect(zpl).toContain('^FDCamiseta^FS');
+  });
+
+  it('a text uses every line that fits its height', () => {
+    expect(zplOf([text({ h: 5 })], [vars()])).toContain(`^FB${mmToDots(36, 203)},1,`);
+    expect(zplOf([text({ h: 13 })], [vars()])).toContain(`^FB${mmToDots(36, 203)},3,`);
   });
 
   it('escapes the characters that are ZPL commands', () => {

@@ -1,4 +1,4 @@
-import type { PermissionName } from "@erp/constants";
+import type { PermissionName, TenantModule } from "@erp/constants";
 
 /**
  * Navigation config for the sidebar, with the permission each entry requires.
@@ -16,6 +16,8 @@ export interface NavChild {
   title: string;
   href: string;
   permission?: PermissionName;
+  /** Só aparece na empresa com este módulo ligado (ex.: Cashback). */
+  module?: TenantModule;
 }
 
 export interface NavItem {
@@ -64,6 +66,20 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "customers:read",
   },
   {
+    title: "Cashback",
+    href: "/cashback",
+    icon: "Gift",
+    children: [
+      { title: "Saldos", href: "/cashback", permission: "cashback:read", module: "cashback" },
+      {
+        title: "Configurações",
+        href: "/cashback/configuracoes",
+        permission: "cashback:read",
+        module: "cashback",
+      },
+    ],
+  },
+  {
     title: "Financeiro",
     href: "/financeiro",
     icon: "Landmark",
@@ -102,7 +118,8 @@ export const NAV_ITEMS: NavItem[] = [
  */
 export function filterNavItems(
   items: NavItem[],
-  can: (permission: PermissionName) => boolean
+  can: (permission: PermissionName) => boolean,
+  hasModule: (module: TenantModule) => boolean = () => true
 ): NavItem[] {
   return items.flatMap((item) => {
     if (item.permission && !can(item.permission)) {
@@ -114,7 +131,8 @@ export function filterNavItems(
     }
 
     const children = item.children.filter(
-      (child) => !child.permission || can(child.permission)
+      (child) =>
+        (!child.permission || can(child.permission)) && (!child.module || hasModule(child.module))
     );
     if (children.length === 0) {
       return [];

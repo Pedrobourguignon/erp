@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render as rtlRender, screen } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen } from "@testing-library/react";
 import React from "react";
 import { describe, it, expect, vi } from "vitest";
 
@@ -8,10 +8,11 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { StatusActions } from "./status-actions";
 
+const reverse = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/use-orders", () => ({
   useUpdateOrderStatus: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCancelOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useReverseSale: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useReverseSale: () => ({ mutateAsync: reverse, isPending: false }),
 }));
 
 function render(ui: React.ReactElement) {
@@ -80,5 +81,23 @@ describe("StatusActions · slot fixo (T10)", () => {
     expect(
       screen.getByRole("button", { name: /mais ações/i })
     ).toBeInTheDocument();
+  });
+});
+
+describe("StatusActions · confirmação", () => {
+  // Dois estornos da mesma venda eram dois reembolsos no financeiro.
+  it("should send a single reversal on a double click", () => {
+    reverse.mockReturnValue(new Promise(() => undefined));
+    render(
+      <StatusActions {...base} allowedTransitions={["RETURNED"]} origin="BALCAO" status="COMPLETED" />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Estornar Venda" }));
+    fireEvent.change(screen.getByLabelText("Motivo do estorno"), { target: { value: "desistiu" } });
+
+    const confirm = screen.getByRole("button", { name: "Estornar Venda" });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+
+    expect(reverse).toHaveBeenCalledTimes(1);
   });
 });

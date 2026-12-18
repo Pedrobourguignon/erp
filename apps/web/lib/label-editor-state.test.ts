@@ -16,7 +16,7 @@ function draft(elements: LabelElement[] = []): EditorDraft {
 }
 
 const text: LabelElement = {
-  id: 't1', type: 'text', x: 2, y: 2, w: 20, h: 5, content: '{{nome}}', fontSize: 8, bold: false, align: 'left', maxLines: 1,
+  id: 't1', type: 'text', x: 2, y: 2, w: 20, h: 5, content: '{{nome}}', fontSize: 8, bold: false, align: 'left',
 };
 
 describe('editorReducer', () => {
@@ -61,6 +61,15 @@ describe('editorReducer', () => {
   it('rounds positions to tenths of a millimetre', () => {
     const state = editorReducer(initialEditorState(draft([text])), { type: 'move', id: 't1', x: 3.14159, y: 1.06 });
     expect(state.draft.elements[0]).toMatchObject({ x: 3.1, y: 1.1 });
+  });
+
+  it('centers an element on the label, one axis at a time, as one undo step', () => {
+    let state = editorReducer(initialEditorState(draft([text])), { type: 'center', id: 't1', axis: 'horizontal' });
+    expect(state.draft.elements[0]).toMatchObject({ x: 10, y: 2, w: 20, h: 5 });
+    state = editorReducer(state, { type: 'center', id: 't1', axis: 'vertical' });
+    expect(state.draft.elements[0]).toMatchObject({ x: 10, y: 10, w: 20, h: 5 });
+    state = editorReducer(state, { type: 'undo' });
+    expect(state.draft.elements[0]).toMatchObject({ x: 10, y: 2 });
   });
 
   it('resizes within the label and never below 1 mm', () => {

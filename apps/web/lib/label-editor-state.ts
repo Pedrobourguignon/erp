@@ -15,6 +15,7 @@ export type EditorAction =
   | { type: "select"; id: string | null }
   | { type: "move"; id: string; x: number; y: number; record?: boolean }
   | { type: "resize"; id: string; w: number; h: number; record?: boolean }
+  | { type: "center"; id: string; axis: "horizontal" | "vertical" }
   | { type: "update"; id: string; patch: Partial<LabelElement> }
   | { type: "duplicate"; id: string }
   | { type: "remove"; id: string }
@@ -45,7 +46,7 @@ function newElement(type: LabelElementType, w: number, h: number): LabelElement 
   const inner = round1(Math.max(MIN_SIZE_MM, w - 2));
   switch (type) {
     case "text":
-      return { ...base, type, w: inner, h: round1(Math.min(6, h - 2)), content: "{{nome}}", fontSize: 8, bold: false, align: "left", maxLines: 1 };
+      return { ...base, type, w: inner, h: round1(Math.min(6, h - 2)), content: "{{nome}}", fontSize: 8, bold: false, align: "left" };
     case "barcode":
       return { ...base, type, w: inner, h: round1(Math.max(MIN_SIZE_MM, Math.min(12, h - 2))), source: "ean", showText: true };
     case "qrcode": {
@@ -113,6 +114,10 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         w: round1(clamp(action.w, MIN_SIZE_MM, W - el.x)),
         h: round1(clamp(action.h, el.type === "line" ? 0.1 : MIN_SIZE_MM, H - el.y)),
       }), action.record);
+    case "center":
+      return mapElement(state, action.id, (el) => (
+        action.axis === "horizontal" ? { ...el, x: round1((W - el.w) / 2) } : { ...el, y: round1((H - el.h) / 2) }
+      ));
     case "update":
       return mapElement(state, action.id, (el) => fit({ ...el, ...action.patch } as LabelElement, W, H));
     case "duplicate": {

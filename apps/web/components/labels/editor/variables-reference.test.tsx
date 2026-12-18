@@ -7,7 +7,7 @@ import { SAMPLE_LABEL_VARIABLES } from '@/lib/label-sample';
 
 import { VariablesReference } from './variables-reference';
 
-const text: LabelElement = { id: 't', type: 'text', x: 1, y: 1, w: 30, h: 5, content: 'Tam:', fontSize: 8, bold: false, align: 'left', maxLines: 1 };
+const text: LabelElement = { id: 't', type: 'text', x: 1, y: 1, w: 30, h: 5, content: 'Tam:', fontSize: 8, bold: false, align: 'left' };
 
 describe('VariablesReference', () => {
   it('lists every field with what it means and what it prints for the preview product', () => {

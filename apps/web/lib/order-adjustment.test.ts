@@ -81,6 +81,29 @@ describe('previewAdjustment', () => {
   });
 });
 
+describe('previewAdjustment with cashback used in the sale', () => {
+  // Venda de 200 com 40 de cashback: o cliente pagou 160.
+  const withCashback = { ...order, cashbackRedeemed: '40' };
+
+  it('gives back in money only what was paid, and the cashback to the balance', () => {
+    const preview = previewAdjustment({ order: withCashback, item, quantity: 1, mode: 'return' });
+    expect(preview).toMatchObject({ refund: 80, restoredCashback: 20 });
+  });
+
+  it('keeps it on a size exchange', () => {
+    const preview = previewAdjustment({ order: withCashback, item, quantity: 1, mode: 'size' });
+    expect(preview).toMatchObject({ difference: 0, restoredCashback: 0 });
+  });
+
+  it('says so in the success message', () => {
+    const done = { type: 'RETURN' as const, difference: -80, refundAmount: 80, abatedAmount: 0, settled: true };
+    expect(adjustmentSuccessMessage({ ...done, restoredCashback: 20 })).toMatch(
+      /Devolvido R\$\s80,00 ao cliente\. R\$\s20,00 de cashback voltaram ao saldo/,
+    );
+    expect(adjustmentSuccessMessage(done)).not.toMatch(/cashback/);
+  });
+});
+
 describe('buildAdjustItemSchema', () => {
   const schema = buildAdjustItemSchema({ maxQuantity: 2, sessionRequiredFor: () => false });
 

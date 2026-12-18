@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import type { ExchangeReceipt, SaleReceipt } from '@erp/shared-types';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { AuditService } from '../../audit/audit.service';
+import { CashbackService } from '../../cashback/cashback.service';
 import { TenantsService } from '../../tenants/tenants.service';
 import {
   buildExchangeReceipt,
@@ -18,6 +19,7 @@ const RECEIPT_ORDER_SELECT = {
   createdAt: true,
   subtotal: true,
   discount: true,
+  cashbackRedeemed: true,
   shippingCost: true,
   totalAmount: true,
   customer: { select: { name: true, document: true } },
@@ -71,6 +73,7 @@ export class OrderReceiptsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly tenants: TenantsService,
+    private readonly cashback: CashbackService,
   ) {}
 
   async printSale(tenantId: string, userId: string, orderId: string): Promise<SaleReceipt> {
@@ -93,7 +96,8 @@ export class OrderReceiptsService {
       metadata: { document: 'SALE_RECEIPT', copy },
     });
 
-    return buildSaleReceipt(order, await this.context(tenantId, copy));
+    const cashback = await this.cashback.findForReceipt(tenantId, orderId, order.cashbackRedeemed);
+    return buildSaleReceipt(order, await this.context(tenantId, copy), cashback);
   }
 
   async printAdjustment(

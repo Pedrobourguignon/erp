@@ -41,6 +41,7 @@ const receipt: SaleReceipt = {
   shippingCost: 0,
   total: 0,
   payments: [],
+  cashback: null,
 };
 
 const frame = () =>

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module';
+import { CashbackModule } from '../cashback/cashback.module';
 import { FinancialModule } from '../financial/financial.module';
 import { TenantsModule } from '../tenants/tenants.module';
 import { OrdersController } from './orders.controller';
@@ -15,7 +16,7 @@ import { ReverseSaleUseCase } from './use-cases/reverse-sale.use-case';
   // /financeiro/lancamentos, dentro da transação da troca.
   // Recibo: o cabeçalho da loja vem do serviço de tenants (dono do dado), e
   // cada via impressa vai para a auditoria.
-  imports: [FinancialModule, TenantsModule, AuditModule],
+  imports: [FinancialModule, TenantsModule, AuditModule, CashbackModule],
   controllers: [OrdersController, OrderReceiptsController],
   providers: [
     OrdersService,

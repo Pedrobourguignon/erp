@@ -33,6 +33,8 @@ interface PaymentSelectorProps {
   control: Control<FieldValues>;
   setValue: UseFormSetValue<FieldValues>;
   totalAmount: number;
+  /** Cashback já abatido de `totalAmount`. */
+  cashback?: number;
   errors?: Record<string, unknown>;
   /**
    * Fires whenever an immediate payment line lacks a linked account — the API
@@ -47,6 +49,7 @@ export function PaymentSelector({
   control,
   setValue,
   totalAmount,
+  cashback = 0,
   errors,
   onMissingAccountChange,
 }: PaymentSelectorProps) {
@@ -89,10 +92,10 @@ export function PaymentSelector({
   // to the total, so "Valor Recebido" could only grow by appending digits
   // (R$ 100,00 → R$ 1.000,00). VD-08: a cash line above the total is the
   // customer's change and is never pulled back.
-  const synced = useRef<{ total: number; lines: number } | null>(null);
+  const synced = useRef<{ total: number; lines: number; cashback: number } | null>(null);
   useEffect(() => {
     const previous = synced.current;
-    synced.current = { total: totalAmount, lines: fields.length };
+    synced.current = { total: totalAmount, lines: fields.length, cashback };
     if (previous && previous.total === totalAmount && previous.lines === fields.length) {
       return;
     }
@@ -103,14 +106,19 @@ export function PaymentSelector({
     const line = payments?.[0];
     const currentAmount = Number(line?.amount) || 0;
     const isCash = methodTypeById.get(line?.paymentMethodId ?? "") === "CASH";
-    if (isCash && currentAmount > totalAmount) {
+    // O valor era o próprio total, e só mudou porque o cliente usou cashback:
+    // mantê-lo anunciaria um troco que ninguém tem a receber.
+    const cashbackApplied =
+      !!previous && previous.cashback !== cashback && Math.abs(currentAmount - previous.total) < 0.005;
+    if (isCash && currentAmount > totalAmount && !cashbackApplied) {
       return;
     }
 
-    if (Math.abs(currentAmount - totalAmount) > 0.01) {
+    // Um centavo também conta: ficando em 59,99 de 60,00 a venda não fecha.
+    if (Math.abs(currentAmount - totalAmount) > 0.005) {
       setValue("payments.0.amount" as never, totalAmount as never);
     }
-  }, [fields.length, totalAmount, payments, setValue, methodTypeById]);
+  }, [fields.length, totalAmount, cashback, payments, setValue, methodTypeById]);
 
   const missingAccount = hasMissingAccount(payments, methods);
 

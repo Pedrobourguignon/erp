@@ -1,5 +1,6 @@
 "use client";
 
+import { hasTenantModule } from "@erp/constants";
 import {
   ShoppingCart,
   Package,
@@ -10,6 +11,7 @@ import {
   LayoutDashboard,
   Users,
   BoxIcon,
+  Gift,
   Landmark,
 } from "lucide-react";
 import Link from "next/link";
@@ -19,6 +21,7 @@ import React, { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { usePermissions } from "@/hooks/use-permissions";
+import { useTenant } from "@/hooks/use-tenant";
 import { NAV_ITEMS, activeChildHref, filterNavItems, type NavItem } from "@/lib/nav-items";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +33,7 @@ const NAV_ICONS: Record<string, React.ElementType> = {
   Package,
   ShoppingCart,
   Users,
+  Gift,
   Landmark,
   Settings,
 };
@@ -46,13 +50,16 @@ export function Sidebar({ mobileOpen = false, onMobileOpenChange }: SidebarProps
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
   const { can, isLoaded } = usePermissions();
+  const { data: tenant } = useTenant();
+  const modules = tenant?.modules;
 
   // AE-27: an item the user cannot open never reaches the menu. While the
   // permissions load the menu stays empty — items appearing and then vanishing
   // reads as a glitch.
   const navItems = useMemo(
-    () => (isLoaded ? filterNavItems(NAV_ITEMS, can) : []),
-    [can, isLoaded]
+    () =>
+      isLoaded ? filterNavItems(NAV_ITEMS, can, (module) => hasTenantModule(modules, module)) : [],
+    [can, isLoaded, modules]
   );
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => {
     const initial = new Set<string>();

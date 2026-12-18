@@ -13,6 +13,10 @@
  *   do pedido. O cliente recebe de volta o que efetivamente pagou.
  * - Numa troca, o desconto rateado acompanha o produto novo até o valor dele:
  *   trocar por um item do mesmo preço não gera diferença, mesmo com desconto.
+ * - O cashback usado na venda é rateado como o desconto, mas volta para o saldo
+ *   do cliente, nunca em dinheiro. Numa troca por um produto mais barato ele cai
+ *   na proporção do preço: senão o produto novo sairia de graça e a loja
+ *   devolveria em dinheiro o que foi pago com cashback.
  * - Devolver o que sobrou do pedido leva exatamente o desconto restante, para
  *   que os centavos do rateio fechem em zero.
  */
@@ -23,7 +27,7 @@ export interface ItemAdjustmentInput {
   /** Unidades que o cliente está devolvendo. */
   quantity: number;
   /** Valores atuais do pedido. */
-  order: { subtotal: number; discount: number };
+  order: { subtotal: number; discount: number; cashback?: number };
   /**
    * Produto que entra no lugar. Ausente = devolução sem troca.
    * `keepPrice`: troca de tamanho/cor do mesmo produto — o novo item herda
@@ -37,7 +41,9 @@ export interface ItemAdjustmentResult {
   returnedGross: number;
   /** Parte do desconto do pedido que pertencia a essas unidades. */
   discountShare: number;
-  /** O que o cliente pagou por elas: `returnedGross − discountShare`. */
+  /** Parte do cashback usado no pedido que pertencia a essas unidades. */
+  cashbackShare: number;
+  /** O que o cliente pagou por elas: `returnedGross − discountShare − cashbackShare`. */
   returnedValue: number;
   /** Desconto do próprio item correspondente às unidades devolvidas. */
   returnedItemDiscount: number;
@@ -47,14 +53,18 @@ export interface ItemAdjustmentResult {
   newItemDiscount: number;
   /** Desconto que o produto novo herda (até o valor dele). */
   carriedDiscount: number;
+  /** Cashback que continua abatendo o produto novo. */
+  carriedCashback: number;
+  /** Cashback que volta para o saldo do cliente. */
+  restoredCashback: number;
   /** O que o cliente passa a pagar pelo produto novo. */
   newNetValue: number;
   /** > 0: cliente paga. < 0: loja devolve. */
   difference: number;
   /** A linha original depois da saída das unidades (quantity 0 = sai do pedido). */
   remainingItem: { quantity: number; totalPrice: number; discount: number };
-  /** Subtotal e desconto do pedido depois do ajuste. */
-  order: { subtotal: number; discount: number };
+  /** Valores do pedido depois do ajuste. */
+  order: { subtotal: number; discount: number; cashback: number };
 }
 
 const toCents = (value: number): number => Math.round((Number(value) || 0) * 100);
@@ -78,6 +88,7 @@ export function calculateItemAdjustment(input: ItemAdjustmentInput): ItemAdjustm
   const lineDiscount = toCents(item.discount);
   const subtotal = toCents(order.subtotal);
   const orderDiscount = Math.min(toCents(order.discount), subtotal);
+  const orderCashback = Math.min(toCents(order.cashback ?? 0), subtotal - orderDiscount);
 
   const returnedGross = proportional(lineTotal, quantity, item.quantity);
   const returnedItemDiscount = proportional(lineDiscount, quantity, item.quantity);
@@ -86,7 +97,15 @@ export function calculateItemAdjustment(input: ItemAdjustmentInput): ItemAdjustm
     returnedGross >= subtotal
       ? orderDiscount
       : Math.min(proportional(orderDiscount, returnedGross, subtotal), orderDiscount);
-  const returnedValue = returnedGross - discountShare;
+  const cashbackShare =
+    returnedGross >= subtotal
+      ? orderCashback
+      : Math.min(
+          proportional(orderCashback, returnedGross, subtotal),
+          orderCashback,
+          returnedGross - discountShare,
+        );
+  const returnedValue = returnedGross - discountShare - cashbackShare;
 
   const keepPrice = !!replacement && 'keepPrice' in replacement;
   const newValue = !replacement
@@ -96,16 +115,24 @@ export function calculateItemAdjustment(input: ItemAdjustmentInput): ItemAdjustm
       : toCents(replacement.unitPrice) * quantity;
   const newItemDiscount = keepPrice ? returnedItemDiscount : 0;
   const carriedDiscount = Math.min(discountShare, newValue);
-  const newNetValue = newValue - carriedDiscount;
+  const carriedCashback = Math.min(
+    proportional(cashbackShare, newValue, returnedGross),
+    newValue - carriedDiscount,
+  );
+  const restoredCashback = cashbackShare - carriedCashback;
+  const newNetValue = newValue - carriedDiscount - carriedCashback;
 
   return {
     returnedGross: fromCents(returnedGross),
     discountShare: fromCents(discountShare),
+    cashbackShare: fromCents(cashbackShare),
     returnedValue: fromCents(returnedValue),
     returnedItemDiscount: fromCents(returnedItemDiscount),
     newValue: fromCents(newValue),
     newItemDiscount: fromCents(newItemDiscount),
     carriedDiscount: fromCents(carriedDiscount),
+    carriedCashback: fromCents(carriedCashback),
+    restoredCashback: fromCents(restoredCashback),
     newNetValue: fromCents(newNetValue),
     difference: fromCents(newNetValue - returnedValue),
     remainingItem: {
@@ -116,6 +143,7 @@ export function calculateItemAdjustment(input: ItemAdjustmentInput): ItemAdjustm
     order: {
       subtotal: fromCents(subtotal - returnedGross + newValue),
       discount: fromCents(orderDiscount - discountShare + carriedDiscount),
+      cashback: fromCents(orderCashback - restoredCashback),
     },
   };
 }

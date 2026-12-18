@@ -1,6 +1,7 @@
-import type { SaleReceipt } from "@erp/shared-types";
+import type { SaleReceipt, SaleReceiptCashback } from "@erp/shared-types";
 import React from "react";
 
+import { formatStoreDay } from "@/lib/cashback";
 import { installmentsLabel } from "@/lib/receipt-format";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 
@@ -39,6 +40,9 @@ export function SaleReceiptBody({ receipt }: { receipt: SaleReceipt }) {
       {receipt.discount > 0 ? (
         <ReceiptLine label="Desconto" value={`-${formatCurrency(receipt.discount)}`} />
       ) : null}
+      {receipt.cashback && receipt.cashback.redeemed > 0 ? (
+        <ReceiptLine label="Cashback usado" value={`-${formatCurrency(receipt.cashback.redeemed)}`} />
+      ) : null}
       {receipt.shippingCost > 0 ? (
         <ReceiptLine label="Frete" value={formatCurrency(receipt.shippingCost)} />
       ) : null}
@@ -65,6 +69,22 @@ export function SaleReceiptBody({ receipt }: { receipt: SaleReceipt }) {
           })}
         </>
       ) : null}
+
+      {receipt.cashback ? <EarnedCashback cashback={receipt.cashback} /> : null}
+    </>
+  );
+}
+
+/** O motivo para voltar à loja: quanto ganhou, a partir de quando e até quando. */
+function EarnedCashback({ cashback }: { cashback: SaleReceiptCashback }) {
+  if (cashback.earned <= 0) {return null;}
+  return (
+    <>
+      <ReceiptDivider />
+      <ReceiptLine label="Você ganhou de cashback" value={formatCurrency(cashback.earned)} strong />
+      <p>
+        Use de {formatStoreDay(cashback.availableAt)} até {formatStoreDay(cashback.expiresAt)} na próxima compra.
+      </p>
     </>
   );
 }
