@@ -23,7 +23,10 @@ COPY packages/shared-types/package.json ./packages/shared-types/
 COPY packages/validators/package.json ./packages/validators/
 COPY packages/constants/package.json ./packages/constants/
 
-RUN npm ci --workspace=apps/api --include-workspace-root
+# O npm pode deixar pacotes em apps/api/node_modules quando a versão pedida pela API
+# conflita com a do web (ex.: o @nestjs/cli 11 fixa um webpack diferente do Next).
+# O mkdir garante que a pasta exista para os COPY abaixo mesmo quando tudo sobe para a raiz.
+RUN npm ci --workspace=apps/api --include-workspace-root && mkdir -p apps/api/node_modules
 
 # -----------------------------------------------------------------------------
 # Stage 2 – Build packages, Prisma client and the Nest app
@@ -35,6 +38,7 @@ RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
 COPY tsconfig*.json ./
 COPY package.json ./
 COPY packages ./packages
@@ -57,6 +61,7 @@ RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
 COPY . .
 
 RUN npx prisma generate --schema=apps/api/src/database/prisma/schema.prisma
@@ -83,6 +88,7 @@ WORKDIR /app
 # Same layout as in the build stage, so the node_modules/@erp/* symlinks
 # (→ ../../packages/*) and the Prisma schema path keep resolving.
 COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=build /app/packages ./packages
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/apps/api/package.json ./apps/api/package.json
