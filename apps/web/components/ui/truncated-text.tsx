@@ -115,7 +115,7 @@ export function TruncatedText({
         "block min-w-0",
         lines === 1
           ? "truncate"
-          : cn(CLAMP_BY_LINES[lines] ?? "line-clamp-3", "break-words"),
+          : cn(CLAMP_BY_LINES[lines] ?? "line-clamp-3", "wrap-break-word"),
         className
       )}
       tabIndex={clipped ? 0 : undefined}
@@ -129,7 +129,7 @@ export function TruncatedText({
   }
 
   return (
-    <Tooltip content={content} side={side} className="max-w-sm whitespace-pre-wrap break-words">
+    <Tooltip content={content} side={side} className="max-w-sm whitespace-pre-wrap wrap-break-word">
       {element}
     </Tooltip>
   );

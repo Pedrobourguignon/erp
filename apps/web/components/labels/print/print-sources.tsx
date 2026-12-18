@@ -96,7 +96,7 @@ export function PrintSources({ warehouseId, onWarehouse, onLines }: PrintSources
               aria-checked={source === s.value}
               onClick={() => setSource(s.value)}
               className={cn(
-                "rounded-md border px-3 py-1.5 text-sm transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "rounded-md border px-3 py-1.5 text-sm transition-colors hover:bg-muted/60 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                 source === s.value && "border-primary bg-primary/5 font-medium ring-1 ring-primary",
               )}
             >

@@ -11,7 +11,7 @@ export function ReceiptLine({ label, value, strong, className }: {
 }) {
   return (
     <div className={cn("flex items-baseline justify-between gap-2", strong && "font-bold", className)}>
-      <span className="min-w-0 break-words">{label}</span>
+      <span className="min-w-0 wrap-break-word">{label}</span>
       <span className="shrink-0 whitespace-nowrap tabular-nums">{value}</span>
     </div>
   );

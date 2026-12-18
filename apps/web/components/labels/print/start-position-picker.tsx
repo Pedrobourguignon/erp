@@ -32,7 +32,7 @@ export function StartPositionPicker({ columns, rows, value, onChange }: StartPos
           aria-label={`Linha ${Math.floor(i / columns) + 1}, coluna ${(i % columns) + 1}`}
           onClick={() => onChange(i)}
           className={cn(
-            "h-3 w-4 rounded-[2px] border focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "h-3 w-4 rounded-[2px] border focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
             i < value && "border-dashed border-slate-300 bg-slate-100",
             i === value && "border-primary bg-primary",
             i > value && "border-slate-300 bg-primary/20",

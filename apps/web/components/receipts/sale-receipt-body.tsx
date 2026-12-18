@@ -11,8 +11,8 @@ export function SaleReceiptBody({ receipt }: { receipt: SaleReceipt }) {
   return (
     <>
       <p>Data: {formatDateTime(receipt.soldAt)}</p>
-      {receipt.seller ? <p className="break-words">Vendedor: {receipt.seller}</p> : null}
-      {receipt.cashRegister ? <p className="break-words">Caixa: {receipt.cashRegister}</p> : null}
+      {receipt.seller ? <p className="wrap-break-word">Vendedor: {receipt.seller}</p> : null}
+      {receipt.cashRegister ? <p className="wrap-break-word">Caixa: {receipt.cashRegister}</p> : null}
 
       {receipt.items.length > 0 ? (
         <>

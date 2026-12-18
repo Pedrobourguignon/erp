@@ -41,7 +41,7 @@ export function ExchangeReceiptBody({ receipt }: { receipt: ExchangeReceipt }) {
         <ReceiptLine label="Devolvido ao cliente" value={formatCurrency(refund)} strong />
       ) : null}
       {receipt.difference === 0 ? <p>Sem diferença de valor</p> : null}
-      {receipt.reason ? <p className="mt-1 break-words">Motivo: {receipt.reason}</p> : null}
+      {receipt.reason ? <p className="mt-1 wrap-break-word">Motivo: {receipt.reason}</p> : null}
     </>
   );
 }

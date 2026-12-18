@@ -42,7 +42,7 @@ export function ZplDownload({ group, offset }: ZplDownloadProps) {
               aria-checked={dpi === value}
               onClick={() => setDpi(value)}
               className={cn(
-                "rounded-md border px-2 py-1 text-xs transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "rounded-md border px-2 py-1 text-xs transition-colors hover:bg-muted/60 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                 dpi === value && "border-primary bg-primary/5 font-medium ring-1 ring-primary",
               )}
             >

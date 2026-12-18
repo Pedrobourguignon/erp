@@ -107,7 +107,7 @@ export function DiscountInput<TFieldValues extends FieldValues>({
               setPercentText(typed && parsePercent(typed) >= 100 ? "100" : typed);
             }}
             placeholder="0"
-            className="flex h-10 w-full rounded-md border border-input bg-background pl-3 pr-8 py-2 text-sm text-right ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="flex h-10 w-full rounded-md border border-input bg-background pl-3 pr-8 py-2 text-sm text-right ring-offset-background placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           />
           <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>
         </div>

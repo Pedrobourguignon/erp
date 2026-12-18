@@ -115,7 +115,7 @@ export function Sidebar({ mobileOpen = false, onMobileOpenChange }: SidebarProps
         <button
           type="button"
           aria-label="Fechar menu"
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden"
           onClick={() => onMobileOpenChange?.(false)}
         />
       ) : null}
@@ -132,7 +132,7 @@ export function Sidebar({ mobileOpen = false, onMobileOpenChange }: SidebarProps
         )}
       >
       {/* Logo area */}
-      <div className="relative z-10 flex h-16 items-center border-b border-white/[0.06] px-4">
+      <div className="relative z-10 flex h-16 items-center border-b border-white/6 px-4">
         {!collapsed && (
           <Link href="/" className="flex items-center gap-3 group">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent shadow-lg shadow-accent/20 transition-transform duration-200 group-hover:scale-105">
@@ -178,7 +178,7 @@ export function Sidebar({ mobileOpen = false, onMobileOpenChange }: SidebarProps
       </Tooltip>
         
       {/* Bottom */}
-      <div className="relative z-10 border-t border-white/[0.06] px-4 py-3">
+      <div className="relative z-10 border-t border-white/6 px-4 py-3">
         {!collapsed && (
           <div className="flex items-center gap-2">
             <div className="h-2 w-2 rounded-full bg-accent animate-pulse-glow" />
@@ -223,15 +223,15 @@ function NavItemComponent({
           className={cn(
             "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-all duration-200",
             isActive
-              ? "active-bar bg-white/[0.08] text-white"
-              : "text-sidebar-fg hover:bg-white/[0.04] hover:text-white/90"
+              ? "active-bar bg-white/8 text-white"
+              : "text-sidebar-fg hover:bg-white/4 hover:text-white/90"
           )}
         >
           <Icon className={cn("h-[18px] w-[18px] shrink-0 transition-colors duration-200", isActive && "text-accent")} />
           <span className="flex-1 truncate text-left">{item.title}</span>
           <ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-200", isOpen && "rotate-180")} />
         </button>
-        {isOpen ? <div className="ml-[30px] mt-0.5 space-y-0.5 border-l border-white/[0.06] pl-3">
+        {isOpen ? <div className="ml-[30px] mt-0.5 space-y-0.5 border-l border-white/6 pl-3">
             {item.children?.map((child) => {
               const childActive = child.href === activeChild;
               return (
@@ -241,8 +241,8 @@ function NavItemComponent({
                   className={cn(
                     "block rounded-md px-3 py-2 text-[13px] font-medium transition-all duration-200",
                     childActive
-                      ? "bg-white/[0.08] text-white"
-                      : "text-sidebar-fg/70 hover:bg-white/[0.04] hover:text-white/90"
+                      ? "bg-white/8 text-white"
+                      : "text-sidebar-fg/70 hover:bg-white/4 hover:text-white/90"
                   )}
                 >
                   {child.title}
@@ -260,8 +260,8 @@ function NavItemComponent({
       className={cn(
         "flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-all duration-200",
         isActive
-          ? "active-bar bg-white/[0.08] text-white"
-          : "text-sidebar-fg hover:bg-white/[0.04] hover:text-white/90",
+          ? "active-bar bg-white/8 text-white"
+          : "text-sidebar-fg hover:bg-white/4 hover:text-white/90",
         collapsed && "justify-center px-2"
       )}
       title={collapsed ? item.title : undefined}

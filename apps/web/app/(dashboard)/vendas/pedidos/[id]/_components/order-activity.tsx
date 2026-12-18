@@ -37,7 +37,7 @@ export function OrderActivity({ orderId }: OrderActivityProps) {
           <ol className="space-y-3">
             {data.map((entry) => (
               <li key={entry.id} className="min-w-0 text-sm">
-                <p className="break-words">{describeAudit({ ...entry, entity: "Order" })}</p>
+                <p className="wrap-break-word">{describeAudit({ ...entry, entity: "Order" })}</p>
                 <p className="text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">{entry.user?.name ?? "Sistema"}</span>
                   {" · "}

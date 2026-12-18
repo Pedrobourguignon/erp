@@ -238,8 +238,8 @@ export function SearchableSelectBase({
             if (!open) {setTimeout(() => inputRef.current?.focus(), 50);}
           }}
           className={cn(
-            "flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors",
-            "focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-ring",
+            "flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm shadow-xs transition-colors",
+            "focus:outline-hidden focus:ring-2 focus:ring-ring/20 focus:border-ring",
             "disabled:cursor-not-allowed disabled:opacity-50",
             errorMessage && "border-destructive focus:ring-destructive/20 focus:border-destructive"
           )}
@@ -278,7 +278,7 @@ export function SearchableSelectBase({
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
                 placeholder="Buscar..."
-                className="flex-1 bg-transparent py-2.5 text-sm outline-none placeholder:text-muted-foreground/60"
+                className="flex-1 bg-transparent py-2.5 text-sm outline-hidden placeholder:text-muted-foreground/60"
               />
               {isLoadingOptions ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" /> : null}
             </div>

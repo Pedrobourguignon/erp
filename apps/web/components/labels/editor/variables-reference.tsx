@@ -41,7 +41,7 @@ export function VariablesReference({ variables, selected, dispatch }: VariablesR
               <button
                 type="button"
                 onClick={() => use(v.key)}
-                className="w-full min-w-0 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="w-full min-w-0 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <code className="block truncate text-xs font-semibold text-primary">{`{{${v.key}}}`}</code>
                 <span className="block truncate text-xs">{v.label}</span>

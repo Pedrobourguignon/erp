@@ -36,7 +36,7 @@ export function VariantPickerDialog({ picker, onPick, onClose }: VariantPickerDi
                 type="button"
                 autoFocus={index === 0}
                 onClick={() => onPick(variant)}
-                className="flex w-full min-w-0 items-center justify-between gap-3 rounded-md border px-3 py-2 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex w-full min-w-0 items-center justify-between gap-3 rounded-md border px-3 py-2 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{variant.name}</span>

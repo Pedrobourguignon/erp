@@ -35,7 +35,7 @@ export function Header({ onOpenMenu }: HeaderProps) {
 
   return (
     <>
-    <header className="relative z-30 flex h-16 items-center justify-between gap-2 border-b border-border/60 bg-card/80 px-4 backdrop-blur-sm transition-colors duration-200 sm:px-6">
+    <header className="relative z-30 flex h-16 items-center justify-between gap-2 border-b border-border/60 bg-card/80 px-4 backdrop-blur-xs transition-colors duration-200 sm:px-6">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         {/* AE-07: abaixo de `lg` a sidebar é drawer e precisa deste botão. */}
         <Tooltip content="Abrir menu">
@@ -111,7 +111,7 @@ export function Header({ onOpenMenu }: HeaderProps) {
             </DropdownMenuLabel>
             <DropdownMenuSeparator className="my-1 h-px bg-border" />
             <DropdownMenuItem
-              className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none transition-colors duration-150 hover:bg-accent/10 "
+              className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-hidden transition-colors duration-150 hover:bg-accent/10 "
               onClick={() => router.push("/configuracoes/perfil")}
             >
               <User className="h-4 w-4 text-muted-foreground" />
@@ -119,7 +119,7 @@ export function Header({ onOpenMenu }: HeaderProps) {
             </DropdownMenuItem>
             <DropdownMenuSeparator className="my-1 h-px bg-border" />
             <DropdownMenuItem
-              className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-destructive outline-none transition-colors duration-150 hover:bg-destructive/10"
+              className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-destructive outline-hidden transition-colors duration-150 hover:bg-destructive/10"
               onClick={handleLogout}
             >
               <LogOut className="h-4 w-4" />

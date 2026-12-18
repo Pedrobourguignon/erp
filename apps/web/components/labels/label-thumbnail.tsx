@@ -27,7 +27,7 @@ export function LabelThumbnail({
   const scale = fitScale(widthMm, heightMm, maxWidthPx, maxHeightPx);
   return (
     <div
-      className="relative shrink-0 overflow-hidden rounded-sm shadow-sm ring-1 ring-black/15"
+      className="relative shrink-0 overflow-hidden rounded-sm shadow-xs ring-1 ring-black/15"
       style={{ width: widthMm * PX_PER_MM * scale, height: heightMm * PX_PER_MM * scale }}
     >
       <div className="origin-top-left" style={{ transform: `scale(${scale})` }}>

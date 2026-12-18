@@ -22,9 +22,9 @@ export function ReceiptPaper({ receipt, title, children }: {
   return (
     <article className={cn("bg-white p-1 font-mono leading-snug text-black", RECEIPT_WIDTH_CLASS[receipt.format])}>
       <header className="text-center">
-        <p className="break-words font-bold uppercase">{store.name}</p>
+        <p className="wrap-break-word font-bold uppercase">{store.name}</p>
         <p>CNPJ {store.document}</p>
-        {store.address ? <p className="break-words">{store.address}</p> : null}
+        {store.address ? <p className="wrap-break-word">{store.address}</p> : null}
         {store.phone ? <p>Tel. {store.phone}</p> : null}
       </header>
 
@@ -36,7 +36,7 @@ export function ReceiptPaper({ receipt, title, children }: {
       {customer ? (
         <>
           <ReceiptDivider />
-          <p className="break-words">Cliente: {customer.name}</p>
+          <p className="wrap-break-word">Cliente: {customer.name}</p>
           {customer.document ? <p>{customer.document}</p> : null}
         </>
       ) : null}
@@ -45,7 +45,7 @@ export function ReceiptPaper({ receipt, title, children }: {
       {children}
 
       <ReceiptDivider />
-      {receipt.footer ? <p className="whitespace-pre-line break-words text-center">{receipt.footer}</p> : null}
+      {receipt.footer ? <p className="whitespace-pre-line wrap-break-word text-center">{receipt.footer}</p> : null}
       <p className="mt-1 text-center font-bold">NÃO É DOCUMENTO FISCAL</p>
       <p className="text-center">Impresso em {formatDateTime(receipt.printedAt)}</p>
     </article>
