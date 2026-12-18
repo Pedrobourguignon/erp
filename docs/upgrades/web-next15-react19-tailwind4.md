@@ -70,7 +70,95 @@ direto no banco `erp` (nome fixo no teste), o que alteraria o banco de desenvolv
 - `next start` avisa que não combina com `output: "standalone"`. O aviso já existia no Next 14 e é
   o mesmo comando do CI.
 
+## Etapa B: Tailwind 4
+
+### O que mudou
+
+- `tailwindcss` e `@tailwindcss/postcss` em `^4` (mesma faixa da Vitrinada), com o lockfile na
+  **4.3.3**, a mesma versão resolvida no `minicatalogo`. A 4.3.5 traz um `magic-string` só ESM que
+  não carrega em Node < 22.12 (o `next build` e o vitest quebravam na máquina de desenvolvimento,
+  que está no Node 22.11).
+- `tailwind.config.ts` apagado: tema, cores, raios, fontes e animações foram para o `@theme` do
+  `app/globals.css`. PostCSS com `@tailwindcss/postcss`; o `autoprefixer` saiu (o 4 já faz).
+- Classes renomeadas pela ferramenta oficial (`@tailwindcss/upgrade`) em 47 arquivos, todas
+  equivalentes: `shadow-sm` → `shadow-xs`, `shadow` → `shadow-sm`, `outline-none` →
+  `outline-hidden`, `break-words` → `wrap-break-word`, `backdrop-blur-sm` → `backdrop-blur-xs`,
+  `data-[disabled]:` → `data-disabled:`, `aria-[invalid=true]:` → `aria-invalid:`,
+  `bg-white/[0.06]` → `bg-white/6`, `z-[100]` → `z-100`.
+- `apps/web/CLAUDE.md`: a regra de texto longo agora cita `wrap-break-word`.
+
+### O que a ferramenta errou e foi corrigido à mão
+
+- **Variante `"outline"` virou `"outline-solid"`** em 7 lugares (`data-table`, `filter-panel`,
+  `order-status-actions` e o teste dele). Ali `"outline"` é o nome da variante do Button/Badge, não
+  uma classe; o typecheck acusou e foi revertido.
+- **O plugin `tailwindcss-animate` não foi carregado.** Ele gera `animate-in`, `fade-in-0`,
+  `zoom-in-95`… que animam diálogos, menus e toasts do Radix. Voltou com `@plugin`.
+- **`--font-sans` apontava para si mesmo** (`--font-sans: var(--font-sans), …`). Funcionava só
+  porque o `next/font` redefinia a variável no `<body>`. O `next/font` agora usa `--font-jakarta`
+  e o tema aponta para ela.
+
+### Compatibilidade com o visual do Tailwind 3
+
+O guia oficial lista mudanças de padrão que a ferramenta não migra. Ficaram no `globals.css`:
+
+- Botão com cursor de mão e placeholder cinza-400, como no 3.
+- **`space-y-*` / `space-x-*` com a semântica do 3.** No 4 a margem vai embaixo do item anterior;
+  no padrão rótulo + campo (139 lugares) o `<label>` é inline, a margem deixava de valer e o campo
+  subia 4 px em todo formulário e filtro. Um `label { display: block }` não resolve: o rótulo
+  perde a altura de linha herdada e sobe 6 px. A solução foi zerar a margem do 4 (com a mesma
+  especificidade zero dela, para um `mb-*` no filho continuar valendo) e devolver a do 3 com o
+  seletor de antes. Vale para os valores usados hoje (`space-y-0`, `0.5`, `1`, `1.5`, `2`, `3`, `4`,
+  `5`, `6`, `8` e `sm:space-x-2`); um valor novo precisa entrar na lista. Para remover no futuro:
+  trocar por `flex flex-col gap-*`, como o Tailwind recomenda.
+
+### Decisões
+
+- **Branch separada** (`chore/web-tailwind4`): o Tailwind mexe em todas as telas e o Next 15 não
+  precisa esperar a revisão visual.
+- **Paleta padrão do Tailwind 4 mantida.** As cores de nome (`amber-*`, `emerald-*`, `red-*`,
+  `sky-*`…; 131 classes, 353 usos) agora são `oklch` e ficaram um pouco mais vivas. As cores do
+  tema do ERP (`--primary`, `--muted-foreground` etc., em `hsl`) não mudaram. É a mesma paleta da
+  Vitrinada. Se quiser o tom exato do 3, dá para fixar os valores antigos dessas cores no `@theme`.
+
+### Verificação
+
+| | Etapa A | Etapa B |
+|---|---|---|
+| `npm ci` limpo, `npm ls` sem inválido/faltando | ok | ok |
+| Typecheck | 121 (0 fora de testes) | 121 (0 fora de testes) |
+| Lint | 148 | 148 |
+| Vitest | 1233/1233 | 1233/1233 |
+| `next build` | ok | ok |
+| E2E (sem o TZ-01) | 205/206 | 205/206 |
+
+- A única falha do e2e foi de novo o **ER-07** (fragilidade descrita na etapa A; 3/3 sozinho).
+- O **TROCA-06** (contraste do diálogo no modo escuro) foi ajustado: o teste lia a cor como RGB, e
+  no 4 o `getComputedStyle` devolve `oklch(…)`. Agora o navegador converte a cor antes da conta.
+  A exigência de contraste (≥ 4,5:1) não mudou; o valor real é ~8,7:1.
+- **Comparação de capturas** (12 telas, claro e escuro, 1366×900) entre a etapa A e a B: 20 de 24
+  idênticas (0,00–0,01%). As outras 4 diferem até 0,6% dos pixels, só no tom das cores da paleta
+  (valores de receita/despesa, borda do aviso âmbar); nenhuma diferença de layout.
+- Imagem Docker do web (`apps/web/Dockerfile`, só usada no `docker-compose` local): **não
+  compila, e já não compilava na `main`**. Os pacotes `@erp/*` apontam o `main` para
+  `./dist/index.js` e o Dockerfile do web não roda o build deles (o da API roda), então o
+  `next build` dentro da imagem não acha `@erp/validators`. Reproduzido fora do Docker apagando o
+  `dist/` dos pacotes. A Vercel não é afetada (o build passa pelo turbo, que compila os pacotes).
+
+### No merge
+
+- **Vercel:** nada a mudar. Mesmo comando de build, nenhuma variável nova.
+- **Ambiente local:** se o lockfile um dia resolver o Tailwind 4.3.5 ou mais novo, o Node local
+  precisa ser 22.12+ (ou 20.19+). Vercel e Docker (`node:20-alpine`, última 20.x) já atendem.
+
 ## Pendências para o usuário
+
+- **Revisão visual do Tailwind 4** nas telas que a captura não cobre (diálogos, formulários de
+  cadastro, balcão com itens, impressão de etiquetas e recibo).
+- **Paleta:** manter o tom do Tailwind 4 (atual) ou fixar o do 3.
+- **Dockerfile do web** precisa compilar os pacotes `@erp/*` antes do `next build`, como o da
+  API faz (`npm run build -w @erp/shared-types -w @erp/constants -w @erp/validators`). Defeito
+  anterior a este trabalho; não corrigido aqui.
 
 - **TZ-01 grava no banco `erp` fixo** (`e2e/financeiro-data-noite.spec.ts`). Deveria usar o banco
   da API em teste. O banco `erp` tem 10 movimentações com data alterada por rodadas antigas
