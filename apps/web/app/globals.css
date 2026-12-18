@@ -128,6 +128,87 @@
   }
 }
 
+/*
+  Espaçamento do `space-y-*` / `space-x-*` como no Tailwind 3.
+  O 4 põe a margem embaixo do item anterior (`margin-block-end`); o 3 punha em cima
+  do seguinte. A diferença aparece no padrão rótulo + campo (139 lugares): o <label>
+  é inline, margem vertical em inline não vale, e o campo subia 4 px. Aqui a margem
+  do 4 é zerada com a mesma especificidade zero dele (um `mb-*` no filho continua
+  valendo) e a do 3 volta com o seletor e a especificidade de antes.
+  Só os valores usados no código; um valor novo precisa entrar na lista.
+  Para remover: trocar `space-y-*` por `flex flex-col gap-*` (recomendação do Tailwind).
+*/
+@layer utilities {
+  :where(.space-y-0 > :not(:last-child)) {
+    margin-block-end: 0;
+  }
+  .space-y-0 > :not([hidden]) ~ :not([hidden]) {
+    margin-block-start: calc(var(--spacing) * 0);
+  }
+  :where(.space-y-0\.5 > :not(:last-child)) {
+    margin-block-end: 0;
+  }
+  .space-y-0\.5 > :not([hidden]) ~ :not([hidden]) {
+    margin-block-start: calc(var(--spacing) * 0.5);
+  }
+  :where(.space-y-1 > :not(:last-child)) {
+    margin-block-end: 0;
+  }
+  .space-y-1 > :not([hidden]) ~ :not([hidden]) {
+    margin-block-start: calc(var(--spacing) * 1);
+  }
+  :where(.space-y-1\.5 > :not(:last-child)) {
+    margin-block-end: 0;
+  }
+  .space-y-1\.5 > :not([hidden]) ~ :not([hidden]) {
+    margin-block-start: calc(var(--spacing) * 1.5);
+  }
+  :where(.space-y-2 > :not(:last-child)) {
+    margin-block-end: 0;
+  }
+  .space-y-2 > :not([hidden]) ~ :not([hidden]) {
+    margin-block-start: calc(var(--spacing) * 2);
+  }
+  :where(.space-y-3 > :not(:last-child)) {
+    margin-block-end: 0;
+  }
+  .space-y-3 > :not([hidden]) ~ :not([hidden]) {
+    margin-block-start: calc(var(--spacing) * 3);
+  }
+  :where(.space-y-4 > :not(:last-child)) {
+    margin-block-end: 0;
+  }
+  .space-y-4 > :not([hidden]) ~ :not([hidden]) {
+    margin-block-start: calc(var(--spacing) * 4);
+  }
+  :where(.space-y-5 > :not(:last-child)) {
+    margin-block-end: 0;
+  }
+  .space-y-5 > :not([hidden]) ~ :not([hidden]) {
+    margin-block-start: calc(var(--spacing) * 5);
+  }
+  :where(.space-y-6 > :not(:last-child)) {
+    margin-block-end: 0;
+  }
+  .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+    margin-block-start: calc(var(--spacing) * 6);
+  }
+  :where(.space-y-8 > :not(:last-child)) {
+    margin-block-end: 0;
+  }
+  .space-y-8 > :not([hidden]) ~ :not([hidden]) {
+    margin-block-start: calc(var(--spacing) * 8);
+  }
+  @media (width >= 40rem) {
+    :where(.sm\:space-x-2 > :not(:last-child)) {
+      margin-inline-end: 0;
+    }
+    .sm\:space-x-2 > :not([hidden]) ~ :not([hidden]) {
+      margin-inline-start: calc(var(--spacing) * 2);
+    }
+  }
+}
+
 @utility animate-fade-in {
   animation: fade-in 0.5s ease-out forwards;
 }
